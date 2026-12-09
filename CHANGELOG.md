@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.2](https://github.com/Maroon-Rides/api/compare/v1.9.1...v1.9.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **busapi:** move off a broken upstream backend with a new session ([#17](https://github.com/Maroon-Rides/api/issues/17)) ([9aafe70](https://github.com/Maroon-Rides/api/commit/9aafe70e5381c09b65e1cdad2ca088c747139049))
+
 ## [1.9.1](https://github.com/Maroon-Rides/api/compare/v1.9.0...v1.9.1) (2026-11-14)
 
 
