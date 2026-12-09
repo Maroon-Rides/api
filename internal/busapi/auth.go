@@ -45,6 +45,8 @@ type sessionAuth struct {
 	http    *http.Client
 	baseURL string
 	ttl     time.Duration
+	// limits each read of the landing page; zero means no limit
+	timeout time.Duration
 
 	mu      sync.Mutex
 	headers Auth
@@ -81,6 +83,12 @@ func (a *sessionAuth) Invalidate() {
 func (a *sessionAuth) fetchToken(ctx context.Context) (string, error) {
 	endpoint := a.baseURL + sessionPage
 
+	if a.timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, a.timeout)
+		defer cancel()
+	}
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return "", fmt.Errorf("aggiespirit: build session request: %w", err)
@@ -100,6 +108,7 @@ func (a *sessionAuth) fetchToken(ctx context.Context) (string, error) {
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return "", &StatusError{
 			StatusCode: res.StatusCode,
+			Status:     res.Status,
 			Method:     http.MethodGet,
 			URL:        endpoint,
 			Body:       truncate(string(page), errorBodyLimit),
