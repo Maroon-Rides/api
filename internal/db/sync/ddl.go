@@ -9,7 +9,18 @@ import (
 	"github.com/uptrace/bun"
 )
 
-const reconcileLock = 0x53594e43
+const (
+	reconcileLock = 0x53594e43
+
+	tombstonesSetting = "sync.tombstones"
+	tombstonesOff     = "off"
+)
+
+// SkipTombstones keeps the deletes in the rest of tx off the stream, for rows every client drops on its own.
+func SkipTombstones(ctx context.Context, tx bun.Tx) error {
+	_, err := tx.ExecContext(ctx, "SELECT set_config(?, ?, true)", tombstonesSetting, tombstonesOff)
+	return err
+}
 
 const bumpFunction = `
 CREATE OR REPLACE FUNCTION sync_bump_update_id() RETURNS trigger
@@ -25,7 +36,8 @@ const tombstoneTemplate = `
 CREATE OR REPLACE FUNCTION %[1]s_sync_tombstone() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  INSERT INTO "%[3]s" (%[4]s) SELECT %[2]s FROM deleted;
+  INSERT INTO "%[3]s" (%[4]s) SELECT %[2]s FROM deleted
+  WHERE current_setting('%[6]s', true) IS DISTINCT FROM '%[7]s';
   RETURN NULL;
 END;
 $$;
@@ -43,7 +55,7 @@ CREATE TRIGGER %[1]s_sync_tombstone
   FOR EACH STATEMENT EXECUTE FUNCTION %[1]s_sync_tombstone();`
 
 func TriggerDDL(t Table) string {
-	return fmt.Sprintf(tombstoneTemplate, t.Name, fmt.Sprintf("%q", t.Key), t.Audit, fmt.Sprintf("%q", t.AuditKey), changedRow(t))
+	return fmt.Sprintf(tombstoneTemplate, t.Name, fmt.Sprintf("%q", t.Key), t.Audit, fmt.Sprintf("%q", t.AuditKey), changedRow(t), tombstonesSetting, tombstonesOff)
 }
 
 // changedRow compares every column the model did not tag nosync, so rewriting a

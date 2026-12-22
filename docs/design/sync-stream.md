@@ -14,6 +14,7 @@ The app keeps a local copy of the route data tables and stays up to date by pull
 - All synced data is public. There are no users, sessions, or per-client visibility rules, so every client with the same acks gets the same stream.
 - The synced tables are the ones in `model.SyncTables` ([sync.go](../../internal/db/model/sync.go)). Each has an `updateId` (uuidv7, bumped by trigger on change) and an audit table of tombstones with a uuidv7 `id`.
 - Tombstones are pruned after 31 days ([retention.go](../../internal/db/sync/retention.go)).
+- The server deletes past timetables without tombstones. Every client must drop them itself.
 
 ## Differences from Immich
 

@@ -8,6 +8,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/MaroonRides/api/internal/db/model"
+	"github.com/MaroonRides/api/internal/db/sync"
 )
 
 type TimetableRepository struct {
@@ -39,11 +40,16 @@ func (r *TimetableRepository) SyncTimetables(ctx context.Context, serviceDate ti
 	return err
 }
 
+// DeleteTimetablesBefore leaves no tombstones, since the app drops past timetables itself every time it starts.
 func (r *TimetableRepository) DeleteTimetablesBefore(ctx context.Context, serviceDate time.Time) error {
-	_, err := r.db.NewDelete().
-		Model(&model.Timetable{}).
-		Where("? < ?", bun.Ident("serviceDate"), serviceDate.Format(time.DateOnly)).
-		Exec(ctx)
-
-	return err
+	return r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if err := sync.SkipTombstones(ctx, tx); err != nil {
+			return err
+		}
+		_, err := tx.NewDelete().
+			Model(&model.Timetable{}).
+			Where("? < ?", bun.Ident("serviceDate"), serviceDate.Format(time.DateOnly)).
+			Exec(ctx)
+		return err
+	})
 }
