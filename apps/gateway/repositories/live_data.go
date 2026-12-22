@@ -18,34 +18,23 @@ func NewLiveDataRepository(db *bun.DB) *LiveDataRepository {
 	return &LiveDataRepository{db: db}
 }
 
-// SyncLiveDataSubscriptions makes routeIDs the only subscriptions held by clientID and refreshes their lastUpdatedAt.
-func (r *LiveDataRepository) SyncLiveDataSubscriptions(ctx context.Context, clientID uuid.UUID, routeIDs []uuid.UUID) error {
-	return r.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		stale := tx.NewDelete().
-			Model((*model.LiveDataSubscription)(nil)).
-			Where("? = ?", bun.Ident("clientId"), clientID)
-		if len(routeIDs) > 0 {
-			stale = stale.Where("? NOT IN (?)", bun.Ident("routeId"), bun.In(routeIDs))
-		}
-		if _, err := stale.Exec(ctx); err != nil {
-			return err
-		}
+// RefreshLiveDataSubscriptions adds or refreshes clientID's subscription to each route.
+// A route left out keeps its row until the requester reaps it.
+func (r *LiveDataRepository) RefreshLiveDataSubscriptions(ctx context.Context, clientID uuid.UUID, routeIDs []uuid.UUID) error {
+	if len(routeIDs) == 0 {
+		return nil
+	}
 
-		if len(routeIDs) == 0 {
-			return nil
-		}
-
-		subscriptions := lo.Map(routeIDs, func(routeID uuid.UUID, _ int) model.LiveDataSubscription {
-			return model.LiveDataSubscription{RouteID: routeID, ClientID: clientID}
-		})
-		_, err := tx.NewInsert().
-			Model(&subscriptions).
-			Column("routeId", "clientId").
-			On("CONFLICT (?, ?) DO UPDATE", bun.Ident("routeId"), bun.Ident("clientId")).
-			Set("? = NOW()", bun.Ident("lastUpdatedAt")).
-			Exec(ctx)
-		return err
+	subscriptions := lo.Map(routeIDs, func(routeID uuid.UUID, _ int) model.LiveDataSubscription {
+		return model.LiveDataSubscription{RouteID: routeID, ClientID: clientID}
 	})
+	_, err := r.db.NewInsert().
+		Model(&subscriptions).
+		Column("routeId", "clientId").
+		On("CONFLICT (?, ?) DO UPDATE", bun.Ident("routeId"), bun.Ident("clientId")).
+		Set("? = NOW()", bun.Ident("lastUpdatedAt")).
+		Exec(ctx)
+	return err
 }
 
 func (r *LiveDataRepository) IsLiveDataAvailable(ctx context.Context, routeID uuid.UUID) (bool, error) {

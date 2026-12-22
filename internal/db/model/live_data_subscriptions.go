@@ -7,11 +7,15 @@ import (
 	"github.com/uptrace/bun"
 )
 
-// A gateway refreshes its rows on every interval, so a row that misses two refreshes
-// belongs to a gateway that is gone.
+// A gateway refreshes the rows of routes that have clients. When the last client
+// leaves, the row stays for the grace period, so a client that comes back soon
+// finds the live data in place instead of starting a new fetch.
 const (
 	LiveDataSubscriptionRefreshInterval = 15 * time.Second
-	LiveDataSubscriptionStaleAfter      = 2 * LiveDataSubscriptionRefreshInterval
+	LiveDataSubscriptionGracePeriod     = 30 * time.Second
+	// The slack keeps a route active when one refresh is late.
+	LiveDataSubscriptionActiveWithin = LiveDataSubscriptionRefreshInterval + 5*time.Second
+	LiveDataSubscriptionStaleAfter   = LiveDataSubscriptionRefreshInterval + LiveDataSubscriptionGracePeriod
 )
 
 type LiveDataSubscription struct {

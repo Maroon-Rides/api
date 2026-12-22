@@ -42,12 +42,12 @@ func (s *LiveDataService) SubscriptionAdded(ctx context.Context, routeID uuid.UU
 		return fmt.Errorf("syncing route vehicles: %w", err)
 	}
 
-	err = s.SyncRouteDepartures(ctx, routeID)
+	synced, err := s.syncRoutesDepartures(ctx, []uuid.UUID{routeID})
 	if err != nil {
 		return fmt.Errorf("syncing route departures: %w", err)
 	}
 
-	if err := s.repo.MarkLiveDataAvailable(ctx, routeID); err != nil {
+	if err := s.repo.MarkLiveDataAvailable(ctx, synced); err != nil {
 		return fmt.Errorf("marking live data available: %w", err)
 	}
 
@@ -92,15 +92,24 @@ func (s *LiveDataService) SyncVehicles(ctx context.Context, routes []model.Route
 }
 
 func (s *LiveDataService) SyncSubscribedDepartures(ctx context.Context) error {
-	routeIDs, err := s.repo.GetSubscribedRouteIDs(ctx, model.LiveDataSubscriptionStaleAfter)
+	routeIDs, err := s.repo.GetSubscribedRouteIDs(ctx, model.LiveDataSubscriptionActiveWithin)
 	if err != nil {
 		return fmt.Errorf("fetching subscribed routes: %w", err)
 	}
 
-	return s.syncRoutesDepartures(ctx, routeIDs)
+	synced, err := s.syncRoutesDepartures(ctx, routeIDs)
+	if err != nil {
+		return err
+	}
+
+	// Covers a route whose first fetch failed, which nothing else retries while it has subscribers.
+	if err := s.repo.MarkLiveDataAvailable(ctx, synced); err != nil {
+		return fmt.Errorf("marking live data available: %w", err)
+	}
+	return nil
 }
 
-// ReapStaleSubscriptions drops rows left by gateways that stopped refreshing them,
+// ReapStaleSubscriptions drops rows whose grace period ended or whose gateway is gone,
 // so a route with no live gateway goes back to unavailable.
 func (s *LiveDataService) ReapStaleSubscriptions(ctx context.Context) error {
 	reaped, err := s.repo.DeleteStaleSubscriptions(ctx, model.LiveDataSubscriptionStaleAfter)
@@ -113,22 +122,28 @@ func (s *LiveDataService) ReapStaleSubscriptions(ctx context.Context) error {
 	return nil
 }
 
-func (s *LiveDataService) SyncRouteDepartures(ctx context.Context, routeID uuid.UUID) error {
-	return s.syncRoutesDepartures(ctx, []uuid.UUID{routeID})
-}
-
-func (s *LiveDataService) syncRoutesDepartures(ctx context.Context, routeIDs []uuid.UUID) error {
+// syncRoutesDepartures returns routeIDs without the routes whose every request failed.
+func (s *LiveDataService) syncRoutesDepartures(ctx context.Context, routeIDs []uuid.UUID) ([]uuid.UUID, error) {
 	targets, err := s.repo.GetDepartureTargets(ctx, routeIDs)
 	if err != nil {
-		return fmt.Errorf("fetching departure targets: %w", err)
+		return nil, fmt.Errorf("fetching departure targets: %w", err)
 	}
 
-	return s.SyncDepartures(ctx, targets)
+	fetched, err := s.syncDepartures(ctx, targets)
+	if err != nil {
+		return nil, err
+	}
+
+	failed, _ := lo.Difference(lo.Map(targets, targetRouteID), lo.Map(fetched, targetRouteID))
+	return lo.Without(routeIDs, failed...), nil
 }
 
-func (s *LiveDataService) SyncDepartures(ctx context.Context, targets []repositories.DepartureTarget) error {
+func targetRouteID(t repositories.DepartureTarget, _ int) uuid.UUID { return t.RouteID }
+
+// syncDepartures returns the targets whose request succeeded.
+func (s *LiveDataService) syncDepartures(ctx context.Context, targets []repositories.DepartureTarget) ([]repositories.DepartureTarget, error) {
 	if len(targets) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	targetsByStop := lo.GroupBy(targets, func(t repositories.DepartureTarget) string {
@@ -141,20 +156,19 @@ func (s *LiveDataService) SyncDepartures(ctx context.Context, targets []reposito
 		return utils.AmenityNames(r.Amenities)
 	}))
 	if err != nil {
-		return fmt.Errorf("updating stop amenities: %w", err)
+		return nil, fmt.Errorf("updating stop amenities: %w", err)
 	}
 
-	fetchedStopIDs := lo.FlatMap(lo.Keys(results), func(stopSourceID string, _ int) []uuid.UUID {
-		return lo.Map(targetsByStop[stopSourceID], func(t repositories.DepartureTarget, _ int) uuid.UUID { return t.StopID })
-	})
+	fetched := lo.Filter(targets, func(t repositories.DepartureTarget, _ int) bool { return lo.HasKey(results, t.StopSourceID) })
+	fetchedStopIDs := lo.Map(fetched, func(t repositories.DepartureTarget, _ int) uuid.UUID { return t.StopID })
 
 	departures := departureRows(results, lo.KeyBy(targets, keyDepartureTarget))
 
 	if err := s.repo.SyncDepartures(ctx, fetchedStopIDs, departures); err != nil {
-		return fmt.Errorf("syncing departures: %w", err)
+		return nil, fmt.Errorf("syncing departures: %w", err)
 	}
 
-	return nil
+	return fetched, nil
 }
 
 func (s *LiveDataService) fetchNextDepartureTimes(ctx context.Context, targetsByStop map[string][]repositories.DepartureTarget) map[string]busapi.NextDepartureTimesResponse {

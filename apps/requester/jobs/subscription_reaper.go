@@ -10,7 +10,7 @@ import (
 func NewSubscriptionReaperJob(service *services.LiveDataService) Job {
 	return Job{
 		Task:     service.ReapStaleSubscriptions,
-		Schedule: gocron.DurationJob(model.LiveDataSubscriptionStaleAfter),
+		Schedule: gocron.DurationJob(model.LiveDataSubscriptionRefreshInterval),
 		Name:     JobSubscriptionReaper,
 	}
 }

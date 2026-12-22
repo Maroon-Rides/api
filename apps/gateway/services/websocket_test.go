@@ -54,7 +54,7 @@ func (r *fakeSubscriptionRepo) GetRouteDepartures(_ context.Context, routeID uui
 	return r.departures, nil
 }
 
-func (r *fakeSubscriptionRepo) SyncLiveDataSubscriptions(_ context.Context, _ uuid.UUID, routeIDs []uuid.UUID) error {
+func (r *fakeSubscriptionRepo) RefreshLiveDataSubscriptions(_ context.Context, _ uuid.UUID, routeIDs []uuid.UUID) error {
 	r.syncs++
 	if r.syncErr != nil {
 		return r.syncErr
@@ -70,7 +70,7 @@ type blockingSubscriptionRepo struct {
 	release chan struct{}
 }
 
-func (r *blockingSubscriptionRepo) SyncLiveDataSubscriptions(_ context.Context, _ uuid.UUID, _ []uuid.UUID) error {
+func (r *blockingSubscriptionRepo) RefreshLiveDataSubscriptions(_ context.Context, _ uuid.UUID, _ []uuid.UUID) error {
 	r.writing <- struct{}{}
 	<-r.release
 	return nil
@@ -131,7 +131,7 @@ gateway_websocket_route_subscriptions_total{route="12"} 1
 		Expect(svc.Subscribe(ctx, first, routeA)).To(Succeed())
 		Expect(svc.Subscribe(ctx, second, routeB)).To(Succeed())
 
-		svc.ClientDisconnected(ctx, newV7(), first, "closed")
+		svc.ClientDisconnected(newV7(), first, "closed")
 
 		expectMetrics(`
 # HELP gateway_websocket_route_clients Websocket clients subscribed, by route.
@@ -143,7 +143,7 @@ gateway_websocket_route_clients{route="12"} 1
 	It("reads a route's short name once", func() {
 		client := &fakeClient{}
 		Expect(svc.Subscribe(ctx, client, routeA)).To(Succeed())
-		svc.Unsubscribe(ctx, client)
+		svc.Unsubscribe(client)
 		Expect(svc.Subscribe(ctx, client, routeA)).To(Succeed())
 
 		Expect(repo.nameReads).To(Equal([]uuid.UUID{routeA}))
@@ -160,7 +160,7 @@ gateway_websocket_route_clients{route="12"} 1
 gateway_websocket_route_clients{route=%q} 1
 `, routeA.String()), "gateway_websocket_route_clients")
 
-		svc.Unsubscribe(ctx, client)
+		svc.Unsubscribe(client)
 		repo.shortNames[routeA] = "01"
 		Expect(svc.Subscribe(ctx, client, routeA)).To(Succeed())
 
@@ -171,7 +171,7 @@ gateway_websocket_route_clients{route="01"} 1
 `, "gateway_websocket_route_clients")
 	})
 
-	It("syncs only when a route gains its first client or loses its last", func() {
+	It("stores a subscription only when a route gains its first client", func() {
 		first, second := &fakeClient{}, &fakeClient{}
 
 		Expect(svc.Subscribe(ctx, first, routeA)).To(Succeed())
@@ -179,12 +179,9 @@ gateway_websocket_route_clients{route="01"} 1
 		Expect(repo.syncs).To(Equal(1))
 		Expect(repo.routes).To(Equal([]uuid.UUID{routeA}))
 
-		svc.Unsubscribe(ctx, first)
+		svc.Unsubscribe(first)
+		svc.ClientDisconnected(newV7(), second, "closed")
 		Expect(repo.syncs).To(Equal(1))
-
-		svc.ClientDisconnected(ctx, newV7(), second, "closed")
-		Expect(repo.syncs).To(Equal(2))
-		Expect(repo.routes).To(BeEmpty())
 	})
 
 	It("serves other clients while a subscription is being stored", func() {
