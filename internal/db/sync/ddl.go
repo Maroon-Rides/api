@@ -62,12 +62,17 @@ func TriggerDDL(t Table) string {
 // server-only column does not mint an updateId and push an identical row to
 // every client.
 func changedRow(t Table) string {
-	columns := func(prefix string) string {
-		return strings.Join(lo.Map(t.Synced, func(c string, _ int) string {
-			return fmt.Sprintf("%s.%q", prefix, c)
+	return Changed(t.Synced, "OLD", "NEW")
+}
+
+// Changed is a SQL condition that holds when any of the columns differs between two rows, such as OLD and NEW.
+func Changed(columns []string, before, after string) string {
+	of := func(row string) string {
+		return strings.Join(lo.Map(columns, func(column string, _ int) string {
+			return fmt.Sprintf("%s.%q", row, column)
 		}), ", ")
 	}
-	return fmt.Sprintf("(%s) IS DISTINCT FROM (%s)", columns("OLD"), columns("NEW"))
+	return fmt.Sprintf("(%s) IS DISTINCT FROM (%s)", of(before), of(after))
 }
 
 func IndexDDL(ts []Table) string {

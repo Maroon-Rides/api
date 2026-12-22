@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MaroonRides/api/internal/db/model"
+	"github.com/MaroonRides/api/internal/db/sync"
 	"github.com/samber/lo"
 	"github.com/uptrace/bun"
 )
@@ -321,7 +322,7 @@ func (r *RouteDataRepository) UpdateStopAmenities(ctx context.Context, amenities
 		TableExpr(`jsonb_to_recordset(?::jsonb) AS data("sourceId" text, "amenities" jsonb)`, string(payload)).
 		Set(`"amenities" = data."amenities"`).
 		Where(`"stop"."sourceId" = data."sourceId"`).
-		Where(`"stop"."amenities" IS DISTINCT FROM data."amenities"`).
+		Where(sync.Changed([]string{"amenities"}, "?TableAlias", "data")).
 		Exec(ctx)
 
 	return err

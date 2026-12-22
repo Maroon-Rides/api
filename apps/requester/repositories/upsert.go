@@ -2,12 +2,12 @@ package repositories
 
 import (
 	"context"
-	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/samber/lo"
 	"github.com/uptrace/bun"
+
+	"github.com/MaroonRides/api/internal/db/sync"
 )
 
 // upsertSpec inserts columns, or on a conflict sets the update columns of a row where one of them differs.
@@ -23,27 +23,21 @@ func upsertChanged[T any](ctx context.Context, db bun.IDB, rows []T, spec upsert
 	}
 
 	insert := db.NewInsert().Model(&rows).Column(spec.columns...).Returning("NULL")
-	target := columnList("", spec.conflict)
+	target := bun.In(lo.Map(spec.conflict, func(column string, _ int) bun.Ident { return bun.Ident(column) }))
 
 	if len(spec.update) == 0 {
-		_, err := insert.On("CONFLICT (" + target + ") DO NOTHING").Exec(ctx)
+		_, err := insert.On("CONFLICT (?) DO NOTHING", target).Exec(ctx)
 		return err
 	}
 
 	insert = insert.
-		On("CONFLICT (" + target + ") DO UPDATE").
-		Where("(" + columnList("?TableAlias.", spec.update) + ") IS DISTINCT FROM (" + columnList("EXCLUDED.", spec.update) + ")")
+		On("CONFLICT (?) DO UPDATE", target).
+		Where(sync.Changed(spec.update, "?TableAlias", "EXCLUDED"))
 	for _, column := range spec.update {
 		insert = insert.Set("? = EXCLUDED.?", bun.Ident(column), bun.Ident(column))
 	}
 	_, err := insert.Exec(ctx)
 	return err
-}
-
-func columnList(prefix string, columns []string) string {
-	return strings.Join(lo.Map(columns, func(column string, _ int) string {
-		return fmt.Sprintf("%s%q", prefix, column)
-	}), ", ")
 }
 
 // syncScope narrows a sync to the stored rows it replaces.
