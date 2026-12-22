@@ -31,8 +31,8 @@ func (r *TimetableRepository) SyncTimetables(ctx context.Context, serviceDate ti
 		func(t model.Timetable) uuid.UUID { return t.ID },
 		upsertSpec{
 			columns:  []string{"stopId", "serviceDate", "departures"},
-			conflict: `CONFLICT ("stopId", "serviceDate") DO UPDATE`,
-			set:      `"departures" = EXCLUDED."departures"`,
+			conflict: []string{"stopId", "serviceDate"},
+			update:   []string{"departures"},
 		},
 		whereIn("serviceDate", []string{serviceDate.Format(time.DateOnly)}),
 		whereIn("stopId", stopIDs))
