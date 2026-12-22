@@ -135,13 +135,23 @@ func (r *RouteDataRepository) MarkLiveDataAvailable(ctx context.Context, routeID
 }
 
 func (r *RouteDataRepository) UpsertRoutes(ctx context.Context, routes []model.Route) (map[string]model.Route, error) {
-	return upsertAll(ctx, r.db, routes,
-		func(route model.Route) string { return route.SourceID },
-		upsertSpec{
-			columns:  []string{"sourceId", "shortName", "longName", "lightColor", "darkColor", "isLoop"},
-			conflict: `CONFLICT ("shortName") DO UPDATE`,
-			set:      `"sourceId" = EXCLUDED."sourceId", "longName" = EXCLUDED."longName", "lightColor" = EXCLUDED."lightColor", "darkColor" = EXCLUDED."darkColor", "isLoop" = EXCLUDED."isLoop", "active" = TRUE, "deactivatedAt" = NULL`,
-		})
+	key := func(route model.Route) string { return route.SourceID }
+
+	err := upsertChanged(ctx, r.db, lo.UniqBy(routes, key), upsertSpec{
+		columns:  []string{"sourceId", "shortName", "longName", "lightColor", "darkColor", "isLoop"},
+		conflict: []string{"shortName"},
+		// A route in the feed takes the defaults of the last two columns, which make it active again.
+		update: []string{"sourceId", "longName", "lightColor", "darkColor", "isLoop", "active", "deactivatedAt"},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	active, err := r.GetActiveRoutes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return lo.PickByKeys(lo.KeyBy(active, key), lo.Map(routes, func(route model.Route, _ int) string { return key(route) })), nil
 }
 
 // SyncDirections replaces the directions of the given routes, leaving other routes untouched.
@@ -155,8 +165,8 @@ func (r *RouteDataRepository) SyncDirections(ctx context.Context, routeIDs []uui
 		func(direction model.Direction) uuid.UUID { return direction.ID },
 		upsertSpec{
 			columns:  []string{"sourceId", "routeId", "destination", "sequence", "path"},
-			conflict: `CONFLICT ("routeId", "destination") DO UPDATE`,
-			set:      `"sourceId" = EXCLUDED."sourceId", "sequence" = EXCLUDED."sequence", "path" = EXCLUDED."path"`,
+			conflict: []string{"routeId", "destination"},
+			update:   []string{"sourceId", "sequence", "path"},
 		},
 		whereIn("routeId", routeIDs))
 }
@@ -178,8 +188,8 @@ func (r *RouteDataRepository) SyncStops(ctx context.Context, directionIDs []uuid
 		func(stop model.Stop) uuid.UUID { return stop.ID },
 		upsertSpec{
 			columns:  []string{"directionId", "sourceId", "name", "lat", "lon", "amenities", "sequence"},
-			conflict: `CONFLICT ("directionId", "sourceId") DO UPDATE`,
-			set:      `"name" = EXCLUDED."name", "lat" = EXCLUDED."lat", "lon" = EXCLUDED."lon", "sequence" = EXCLUDED."sequence"`,
+			conflict: []string{"directionId", "sourceId"},
+			update:   []string{"name", "lat", "lon", "sequence"},
 		},
 		whereIn("directionId", directionIDs))
 
@@ -243,8 +253,9 @@ func (r *RouteDataRepository) SyncVehicles(ctx context.Context, routeIDs []uuid.
 		func(vehicle model.Vehicle) uuid.UUID { return vehicle.ID },
 		upsertSpec{
 			columns:  []string{"sourceId", "routeId", "directionId", "name", "lat", "lon", "heading", "speed", "passengers", "capacity", "amenities"},
-			conflict: `CONFLICT ("sourceId") DO UPDATE`,
-			set:      `"routeId" = EXCLUDED."routeId", "directionId" = EXCLUDED."directionId", "name" = EXCLUDED."name", "lat" = EXCLUDED."lat", "lon" = EXCLUDED."lon", "heading" = EXCLUDED."heading", "speed" = EXCLUDED."speed", "passengers" = EXCLUDED."passengers", "capacity" = EXCLUDED."capacity", "amenities" = EXCLUDED."amenities", "seenAt" = clock_timestamp()`,
+			conflict: []string{"sourceId"},
+			// seenAt takes its default, the current time, so a vehicle still in the feed always counts as changed.
+			update: []string{"routeId", "directionId", "name", "lat", "lon", "heading", "speed", "passengers", "capacity", "amenities", "seenAt"},
 		},
 		whereIn("routeId", routeIDs))
 
@@ -258,10 +269,9 @@ func (r *RouteDataRepository) SyncAlerts(ctx context.Context, alerts []model.Ale
 		func(alert model.Alert) uuid.UUID { return alert.ID },
 		upsertSpec{
 			columns:  []string{"sourceId", "title", "description", "timeRangeText", "dailyStartTime", "dailyEndTime", "startsAt", "endsAt"},
-			conflict: `CONFLICT ("sourceId") DO UPDATE`,
-			set:      `"title" = EXCLUDED."title", "description" = EXCLUDED."description", "timeRangeText" = EXCLUDED."timeRangeText", "dailyStartTime" = EXCLUDED."dailyStartTime", "dailyEndTime" = EXCLUDED."dailyEndTime", "startsAt" = EXCLUDED."startsAt", "endsAt" = EXCLUDED."endsAt"`,
-		},
-		everyRow)
+			conflict: []string{"sourceId"},
+			update:   []string{"title", "description", "timeRangeText", "dailyStartTime", "dailyEndTime", "startsAt", "endsAt"},
+		})
 }
 
 // SyncAlertDirections replaces every stored alert direction with the given set.
@@ -271,11 +281,8 @@ func (r *RouteDataRepository) SyncAlertDirections(ctx context.Context, alertDire
 		func(ad model.AlertDirection) uuid.UUID { return ad.ID },
 		upsertSpec{
 			columns:  []string{"alertId", "directionId"},
-			conflict: `CONFLICT ("alertId", "directionId") DO UPDATE`,
-			// a no-op update, so RETURNING hands back the ids of rows that already existed
-			set: `"alertId" = EXCLUDED."alertId"`,
-		},
-		everyRow)
+			conflict: []string{"alertId", "directionId"},
+		})
 
 	return err
 }
@@ -328,12 +335,12 @@ func (r *RouteDataRepository) SyncDepartures(ctx context.Context, stopIDs []uuid
 	}
 
 	_, err := syncAll(ctx, r.db, departures,
-		func(d model.Departure) string { return d.StopID.String() + d.ScheduledAt.String() },
+		func(d model.Departure) string { return fmt.Sprint(d.StopID, d.ScheduledAt.UnixMicro()) },
 		func(d model.Departure) uuid.UUID { return d.ID },
 		upsertSpec{
 			columns:  []string{"routeId", "stopId", "scheduledAt", "estimatedAt", "isCancelled"},
-			conflict: `CONFLICT ("stopId", "scheduledAt") DO UPDATE`,
-			set:      `"estimatedAt" = EXCLUDED."estimatedAt", "isCancelled" = EXCLUDED."isCancelled"`,
+			conflict: []string{"stopId", "scheduledAt"},
+			update:   []string{"estimatedAt", "isCancelled"},
 		},
 		whereIn("stopId", stopIDs))
 

@@ -2,54 +2,60 @@ package repositories
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/samber/lo"
 	"github.com/uptrace/bun"
 )
 
+// upsertSpec inserts columns, or on a conflict sets the update columns of a row where one of them differs.
 type upsertSpec struct {
 	columns  []string
-	conflict string
-	set      string
+	conflict []string
+	update   []string
 }
 
-func upsertAll[T any](ctx context.Context, db bun.IDB, rows []T, key func(T) string, spec upsertSpec) (map[string]T, error) {
-	rows = lo.UniqBy(rows, key)
-
+func upsertChanged[T any](ctx context.Context, db bun.IDB, rows []T, spec upsertSpec) error {
 	if len(rows) == 0 {
-		return map[string]T{}, nil
+		return nil
 	}
 
-	_, err := db.NewInsert().
-		Model(&rows).
-		Column(spec.columns...).
-		On(spec.conflict).
-		Set(spec.set).
-		Returning("*").
-		Exec(ctx)
-	if err != nil {
-		return nil, err
+	insert := db.NewInsert().Model(&rows).Column(spec.columns...).Returning("NULL")
+	target := columnList("", spec.conflict)
+
+	if len(spec.update) == 0 {
+		_, err := insert.On("CONFLICT (" + target + ") DO NOTHING").Exec(ctx)
+		return err
 	}
 
-	stored := lo.KeyBy(rows, key)
-	return stored, nil
+	insert = insert.
+		On("CONFLICT (" + target + ") DO UPDATE").
+		Where("(" + columnList("?TableAlias.", spec.update) + ") IS DISTINCT FROM (" + columnList("EXCLUDED.", spec.update) + ")")
+	for _, column := range spec.update {
+		insert = insert.Set("? = EXCLUDED.?", bun.Ident(column), bun.Ident(column))
+	}
+	_, err := insert.Exec(ctx)
+	return err
 }
 
-// syncScope narrows a delete to the stored rows a sync replaces.
-type syncScope func(*bun.DeleteQuery) *bun.DeleteQuery
-
-func everyRow(q *bun.DeleteQuery) *bun.DeleteQuery {
-	return q.Where("TRUE")
+func columnList(prefix string, columns []string) string {
+	return strings.Join(lo.Map(columns, func(column string, _ int) string {
+		return fmt.Sprintf("%s%q", prefix, column)
+	}), ", ")
 }
+
+// syncScope narrows a sync to the stored rows it replaces.
+type syncScope func(*bun.SelectQuery) *bun.SelectQuery
 
 func whereIn[V any](column string, values []V) syncScope {
-	return func(q *bun.DeleteQuery) *bun.DeleteQuery {
+	return func(q *bun.SelectQuery) *bun.SelectQuery {
 		return q.Where("? IN (?)", bun.Ident(column), bun.In(values))
 	}
 }
 
-// syncAll upserts rows, then deletes every row in scope the upsert did not touch.
+// syncAll upserts rows, then deletes every other row in scope. It returns the stored rows by key.
 func syncAll[T any](
 	ctx context.Context,
 	db *bun.DB,
@@ -59,31 +65,37 @@ func syncAll[T any](
 	spec upsertSpec,
 	scopes ...syncScope,
 ) (map[string]T, error) {
-	var stored map[string]T
+	var kept map[string]T
 
 	err := db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		var err error
-		stored, err = upsertAll(ctx, tx, rows, key, spec)
-		if err != nil {
+		rows := lo.UniqBy(rows, key)
+		if err := upsertChanged(ctx, tx, rows, spec); err != nil {
 			return err
 		}
 
-		stale := tx.NewDelete().Model((*T)(nil))
+		var stored []T
+		query := tx.NewSelect().Model(&stored)
 		for _, scope := range scopes {
-			stale = scope(stale)
+			query = scope(query)
+		}
+		if err := query.Scan(ctx); err != nil {
+			return err
 		}
 
-		if len(stored) > 0 {
-			storedIDs := lo.MapToSlice(stored, func(_ string, row T) uuid.UUID { return id(row) })
-			stale = stale.Where("? NOT IN (?)", bun.Ident("id"), bun.In(storedIDs))
+		wanted := lo.KeyBy(rows, key)
+		current, stale := lo.FilterReject(stored, func(row T, _ int) bool { return lo.HasKey(wanted, key(row)) })
+		kept = lo.KeyBy(current, key)
+		if len(stale) == 0 {
+			return nil
 		}
 
-		_, err = stale.Exec(ctx)
+		staleIDs := lo.Map(stale, func(row T, _ int) uuid.UUID { return id(row) })
+		_, err := tx.NewDelete().Model((*T)(nil)).Where("? IN (?)", bun.Ident("id"), bun.In(staleIDs)).Exec(ctx)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	return stored, nil
+	return kept, nil
 }
