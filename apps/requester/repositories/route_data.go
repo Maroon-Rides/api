@@ -314,6 +314,7 @@ func (r *RouteDataRepository) UpdateStopAmenities(ctx context.Context, amenities
 		TableExpr(`jsonb_to_recordset(?::jsonb) AS data("sourceId" text, "amenities" jsonb)`, string(payload)).
 		Set(`"amenities" = data."amenities"`).
 		Where(`"stop"."sourceId" = data."sourceId"`).
+		Where(`"stop"."amenities" IS DISTINCT FROM data."amenities"`).
 		Exec(ctx)
 
 	return err
