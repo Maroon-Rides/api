@@ -41,10 +41,10 @@ func upsertChanged[T any](ctx context.Context, db bun.IDB, rows []T, spec upsert
 }
 
 // syncScope narrows a sync to the stored rows it replaces.
-type syncScope func(*bun.SelectQuery) *bun.SelectQuery
+type syncScope func(bun.QueryBuilder) bun.QueryBuilder
 
 func whereIn[V any](column string, values []V) syncScope {
-	return func(q *bun.SelectQuery) *bun.SelectQuery {
+	return func(q bun.QueryBuilder) bun.QueryBuilder {
 		return q.Where("? IN (?)", bun.Ident(column), bun.In(values))
 	}
 }
@@ -67,12 +67,15 @@ func syncAll[T any](
 			return err
 		}
 
-		var stored []T
-		query := tx.NewSelect().Model(&stored)
-		for _, scope := range scopes {
-			query = scope(query)
+		inScope := func(q bun.QueryBuilder) bun.QueryBuilder {
+			for _, scope := range scopes {
+				q = scope(q)
+			}
+			return q
 		}
-		if err := query.Scan(ctx); err != nil {
+
+		var stored []T
+		if err := tx.NewSelect().Model(&stored).ApplyQueryBuilder(inScope).Scan(ctx); err != nil {
 			return err
 		}
 
@@ -83,8 +86,13 @@ func syncAll[T any](
 			return nil
 		}
 
+		// The scope applies again, so a row that another sync moved out of it since the select stays.
 		staleIDs := lo.Map(stale, func(row T, _ int) uuid.UUID { return id(row) })
-		_, err := tx.NewDelete().Model((*T)(nil)).Where("? IN (?)", bun.Ident("id"), bun.In(staleIDs)).Exec(ctx)
+		_, err := tx.NewDelete().
+			Model((*T)(nil)).
+			Where("? IN (?)", bun.Ident("id"), bun.In(staleIDs)).
+			ApplyQueryBuilder(inScope).
+			Exec(ctx)
 		return err
 	})
 	if err != nil {

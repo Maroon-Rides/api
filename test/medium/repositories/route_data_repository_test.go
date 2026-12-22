@@ -144,6 +144,32 @@ var _ = Describe("RouteDataRepository.SyncVehicles", Label("medium", "repository
 
 		Expect(seenAt()).To(BeTemporally(">", first))
 	})
+
+	It("keeps a vehicle that another sync moves to a different route at the same time", func() {
+		ctx := context.Background()
+		bundb := test.Configure()
+		repo := requester.NewRouteDataRepository(bundb)
+		from, to := test.CreateNetwork(bundb, "a"), test.CreateNetwork(bundb, "b")
+		vehicle := model.Vehicle{SourceID: "bus", Name: "101", RouteID: from.Route.ID, DirectionID: from.Direction.ID}
+		Expect(repo.SyncVehicles(ctx, []uuid.UUID{from.Route.ID}, []model.Vehicle{vehicle})).To(Succeed())
+
+		move, err := bundb.BeginTx(ctx, nil)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = move.Exec(`UPDATE "vehicle" SET "routeId" = ?`, to.Route.ID)
+		Expect(err).NotTo(HaveOccurred())
+
+		synced := make(chan error, 1)
+		go func() { synced <- repo.SyncVehicles(ctx, []uuid.UUID{from.Route.ID}, nil) }()
+		Eventually(func() (int, error) {
+			var waiting int
+			err := bundb.NewRaw(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(ctx, &waiting)
+			return waiting, err
+		}).Should(Equal(1))
+		Expect(move.Commit()).To(Succeed())
+
+		Expect(<-synced).To(Succeed())
+		Expect(bundb.NewSelect().Model((*model.Vehicle)(nil)).Where(`"routeId" = ?`, to.Route.ID).Count(ctx)).To(Equal(1))
+	})
 })
 
 var _ = Describe("RouteDataRepository.SyncDirections", Label("medium", "repository"), func() {
