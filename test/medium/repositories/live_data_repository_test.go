@@ -9,6 +9,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/MaroonRides/api/apps/gateway/repositories"
+	"github.com/MaroonRides/api/internal/db/model"
 	"github.com/MaroonRides/api/test"
 )
 
@@ -33,12 +34,22 @@ var _ = Describe("LiveDataRepository", Label("medium", "repository"), func() {
 	}
 
 	It("reports a route available only after its first fetch is marked", func() {
-		Expect(repo.SyncLiveDataSubscriptions(ctx, uuid.New(), []uuid.UUID{net.Route.ID})).To(Succeed())
+		Expect(repo.RefreshLiveDataSubscriptions(ctx, uuid.New(), []uuid.UUID{net.Route.ID})).To(Succeed())
 		Expect(available()).To(BeFalse())
 
 		test.Exec(bundb, `UPDATE "route" SET "liveDataAvailable" = TRUE WHERE "id" = ?`, net.Route.ID)
 
 		Expect(available()).To(BeTrue())
+	})
+
+	It("keeps the subscription of a route it no longer refreshes", func() {
+		gatewayID, other := uuid.New(), test.CreateNetwork(bundb, "b")
+		Expect(repo.RefreshLiveDataSubscriptions(ctx, gatewayID, []uuid.UUID{net.Route.ID})).To(Succeed())
+		Expect(repo.RefreshLiveDataSubscriptions(ctx, gatewayID, []uuid.UUID{other.Route.ID})).To(Succeed())
+
+		var routeIDs []uuid.UUID
+		Expect(bundb.NewSelect().Model((*model.LiveDataSubscription)(nil)).Column("routeId").Scan(ctx, &routeIDs)).To(Succeed())
+		Expect(routeIDs).To(ConsistOf(net.Route.ID, other.Route.ID))
 	})
 
 	It("reads a route's short name", func() {

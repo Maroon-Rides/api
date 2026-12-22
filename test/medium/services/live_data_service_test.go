@@ -30,6 +30,8 @@ var routeDirectionKeyField = regexp.MustCompile(`^routeDirectionKeys\[(\d+)\]\[(
 type fakeBusAPI struct {
 	mu       sync.Mutex
 	requests map[string][][]busapi.RouteDirectionPair
+	// onRequest runs before the response and reports whether the request succeeds.
+	onRequest func(stopCode string) bool
 }
 
 func newFakeBusAPI() (*fakeBusAPI, *busapi.Client) {
@@ -58,6 +60,10 @@ func (f *fakeBusAPI) serve(w http.ResponseWriter, r *http.Request) {
 	f.requests[form.Get("stopCode")] = append(f.requests[form.Get("stopCode")], routeDirectionPairs(form))
 	f.mu.Unlock()
 
+	if f.onRequest != nil && !f.onRequest(form.Get("stopCode")) {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	io.WriteString(w, `{"amenities":[],"routeDirectionTimes":[]}`)
 }
@@ -131,6 +137,38 @@ var _ = Describe("LiveDataService departures", func() {
 		Expect(fake.requests[b.Stop.SourceID]).To(ConsistOf(ConsistOf(pairOf(b))))
 	})
 
+	It("turns live data on for a subscribed route whose first fetch failed", func() {
+		subscribe(bundb, a.Route.ID)
+
+		Expect(svc.SyncSubscribedDepartures(ctx)).To(Succeed())
+
+		Expect(liveDataAvailable(bundb, a.Route.ID)).To(BeTrue())
+		Expect(liveDataAvailable(bundb, b.Route.ID)).To(BeFalse())
+	})
+
+	It("leaves live data off only for a route whose every request failed", func() {
+		subscribe(bundb, a.Route.ID)
+		subscribe(bundb, b.Route.ID)
+		fake.onRequest = func(stopCode string) bool { return stopCode != sharedID }
+
+		Expect(svc.SyncSubscribedDepartures(ctx)).To(Succeed())
+
+		Expect(liveDataAvailable(bundb, a.Route.ID)).To(BeFalse())
+		Expect(liveDataAvailable(bundb, b.Route.ID)).To(BeTrue())
+	})
+
+	It("leaves live data off when the last subscription ends during the poll", func() {
+		subscribe(bundb, a.Route.ID)
+		fake.onRequest = func(string) bool {
+			test.Exec(bundb, `DELETE FROM "live_data_subscriptions"`)
+			return true
+		}
+
+		Expect(svc.SyncSubscribedDepartures(ctx)).To(Succeed())
+
+		Expect(liveDataAvailable(bundb, a.Route.ID)).To(BeFalse())
+	})
+
 	It("leaves unsubscribed routes out of a shared stop", func() {
 		subscribe(bundb, a.Route.ID)
 
@@ -140,10 +178,10 @@ var _ = Describe("LiveDataService departures", func() {
 		Expect(fake.requests[sharedID]).To(ConsistOf(ConsistOf(pairOf(a))))
 	})
 
-	It("leaves out routes whose only subscription went stale", func() {
+	It("leaves out routes in their grace period", func() {
 		subscribe(bundb, a.Route.ID)
 		subscribe(bundb, b.Route.ID)
-		makeStale(bundb, b.Route.ID)
+		lastRefreshed(bundb, b.Route.ID, model.LiveDataSubscriptionActiveWithin+time.Second)
 
 		Expect(svc.SyncSubscribedDepartures(ctx)).To(Succeed())
 
@@ -171,10 +209,11 @@ var _ = Describe("LiveDataService subscription reaper", func() {
 		subscribe(bundb, fresh.Route.ID)
 		subscribe(bundb, stale.Route.ID)
 		test.Exec(bundb, `UPDATE "route" SET "liveDataAvailable" = TRUE`)
-		makeStale(bundb, stale.Route.ID)
+		lastRefreshed(bundb, fresh.Route.ID, model.LiveDataSubscriptionGracePeriod)
+		lastRefreshed(bundb, stale.Route.ID, model.LiveDataSubscriptionStaleAfter+time.Second)
 	})
 
-	It("deletes only subscriptions that missed their refreshes", func() {
+	It("deletes only subscriptions past their grace period", func() {
 		Expect(svc.ReapStaleSubscriptions(ctx)).To(Succeed())
 
 		var routeIDs []uuid.UUID
@@ -190,10 +229,10 @@ var _ = Describe("LiveDataService subscription reaper", func() {
 	})
 })
 
-func makeStale(bundb *bun.DB, routeID uuid.UUID) {
+func lastRefreshed(bundb *bun.DB, routeID uuid.UUID, ago time.Duration) {
 	test.Exec(bundb,
 		`UPDATE "live_data_subscriptions" SET "lastUpdatedAt" = NOW() - make_interval(secs => ?) WHERE "routeId" = ?`,
-		(model.LiveDataSubscriptionStaleAfter + time.Second).Seconds(), routeID)
+		ago.Seconds(), routeID)
 }
 
 func liveDataAvailable(bundb *bun.DB, routeID uuid.UUID) bool {

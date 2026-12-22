@@ -119,7 +119,7 @@ func (c *WebsocketController) serve(w http.ResponseWriter, r *http.Request) {
 	c.svc.ClientConnected(clientID)
 
 	err = c.readLoop(r.Context(), clientID, client)
-	c.svc.ClientDisconnected(context.Background(), clientID, client, err.Error())
+	c.svc.ClientDisconnected(clientID, client, err.Error())
 }
 
 func (c *WebsocketController) readLoop(ctx context.Context, clientID uuid.UUID, client *websocketClient) error {
@@ -154,7 +154,7 @@ func (c *WebsocketController) handleMessage(ctx context.Context, clientID uuid.U
 			sendError(client, "failed to subscribe")
 		}
 	case dtos.WebsocketMessageTypes.Unsubscribe:
-		c.svc.Unsubscribe(ctx, client)
+		c.svc.Unsubscribe(client)
 	case dtos.WebsocketMessageTypes.Ping:
 		if err := client.Send(dtos.WebsocketPongMessage{Type: dtos.WebsocketMessageTypes.Pong}); err != nil {
 			slog.Warn("Failed to send websocket pong", "id", clientID, "error", err)
