@@ -59,6 +59,35 @@ var _ = Describe("RouteDataRepository.SyncStops", Label("medium", "repository"),
 	})
 })
 
+var _ = Describe("RouteDataRepository.UpdateStopAmenities", Label("medium", "repository"), func() {
+	It("writes only the stops whose amenities changed", func() {
+		ctx := context.Background()
+		bundb := test.Configure()
+		repo := requester.NewRouteDataRepository(bundb)
+		changed := test.CreateNetwork(bundb, "a").Stop
+		same := test.CreateNetwork(bundb, "b").Stop
+
+		// Postgres gives a row a new xmin on every write, even one that stores the same values.
+		rowVersion := func(id uuid.UUID) string {
+			var version string
+			err := bundb.NewSelect().Model((*model.Stop)(nil)).ColumnExpr("xmin::text").Where("id = ?", id).Scan(ctx, &version)
+			ExpectWithOffset(1, err).NotTo(HaveOccurred())
+			return version
+		}
+		before := rowVersion(same.ID)
+
+		Expect(repo.UpdateStopAmenities(ctx, map[string][]string{
+			changed.SourceID: {"BICYCLE_RACK"},
+			same.SourceID:    same.Amenities,
+		})).To(Succeed())
+
+		var stored model.Stop
+		Expect(bundb.NewSelect().Model(&stored).Where("id = ?", changed.ID).Scan(ctx)).To(Succeed())
+		Expect(stored.Amenities).To(Equal([]string{"BICYCLE_RACK"}))
+		Expect(rowVersion(same.ID)).To(Equal(before))
+	})
+})
+
 var _ = Describe("RouteDataRepository.SyncDirections", Label("medium", "repository"), func() {
 	var (
 		bundb  *bun.DB
