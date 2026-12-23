@@ -8,6 +8,7 @@ import (
 )
 
 // A gateway refreshes the rows of routes that have clients, so a stale row has none.
+// The margin is short because a poll with no clients costs as much as the fetch it can save.
 const (
 	LiveDataSubscriptionRefreshInterval = 15 * time.Second
 	LiveDataSubscriptionStaleAfter      = LiveDataSubscriptionRefreshInterval + 5*time.Second
