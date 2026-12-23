@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.4](https://github.com/Maroon-Rides/api/compare/v1.9.3...v1.9.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **live-data:** refetch departures only when they are older than 45 seconds ([#26](https://github.com/Maroon-Rides/api/issues/26)) ([7d3418c](https://github.com/Maroon-Rides/api/commit/7d3418c7739b5876f19cc2bc39ae15de54b71aa6))
+
 ## [1.9.3](https://github.com/Maroon-Rides/api/compare/v1.9.2...v1.9.3) (2026-12-23)
 
 
