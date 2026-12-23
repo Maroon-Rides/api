@@ -28,3 +28,14 @@ func MintedAt(u uuid.UUID) (time.Time, bool) {
 	}
 	return time.UnixMilli(ms), true
 }
+
+// OldestID returns the lowest uuidv7 that `at` can have.
+func OldestID(at time.Time) uuid.UUID {
+	id := uuid.UUID{6: 0x70, 8: 0x80}
+	ms := at.UnixMilli()
+	for i := 5; i >= 0; i-- {
+		id[i] = byte(ms)
+		ms >>= 8
+	}
+	return id
+}

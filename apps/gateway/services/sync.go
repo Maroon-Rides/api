@@ -28,6 +28,16 @@ type SyncSender func(dtos.SyncStreamLine) error
 // syncCursor holds the newest acked id per entity type.
 type syncCursor map[dtos.SyncEntityType]uuid.UUID
 
+// ackID holds an ack behind the writes that can still commit older ids, without moving it back.
+// The client gets the rows past the ack again on its next sync.
+func (c syncCursor) ackID(entity dtos.SyncEntityType, id, settledID uuid.UUID) uuid.UUID {
+	limit := newestID(settledID, c[entity])
+	if bytes.Compare(id[:], limit[:]) > 0 {
+		return limit
+	}
+	return id
+}
+
 // SyncProtocol names the control lines a protocol version sends. A client on an
 // older protocol keeps receiving the lines it knows.
 type SyncProtocol struct {
@@ -46,7 +56,7 @@ type SyncStream struct {
 	// Every version of a resource reads the same model, which is how two versions of one resource are caught in a request.
 	Model reflect.Type
 
-	run func(ctx context.Context, repo *repositories.SyncRepository, cursor syncCursor, nowID uuid.UUID, send SyncSender) error
+	run func(ctx context.Context, repo *repositories.SyncRepository, cursor syncCursor, nowID, settledID uuid.UUID, send SyncSender) error
 }
 
 // Parents come before children so a client can apply lines in the order they arrive.
@@ -71,12 +81,12 @@ func NewSyncStream[M, A sync.Row, U, D any](
 		Upserts: upserts,
 		Deletes: deletes,
 		Model:   reflect.TypeFor[M](),
-		run: func(ctx context.Context, repo *repositories.SyncRepository, cursor syncCursor, nowID uuid.UUID, send SyncSender) error {
+		run: func(ctx context.Context, repo *repositories.SyncRepository, cursor syncCursor, nowID, settledID uuid.UUID, send SyncSender) error {
 			for row, err := range deletesFor[A](ctx, repo, cursor[upserts], cursor[deletes], nowID) {
 				if err != nil {
 					return err
 				}
-				if err := send(syncLine(deletes, row.SyncID(), toDelete(row))); err != nil {
+				if err := send(syncLine(deletes, cursor.ackID(deletes, row.SyncID(), settledID), toDelete(row))); err != nil {
 					return err
 				}
 			}
@@ -84,7 +94,7 @@ func NewSyncStream[M, A sync.Row, U, D any](
 				if err != nil {
 					return err
 				}
-				if err := send(syncLine(upserts, row.SyncID(), toUpsert(row))); err != nil {
+				if err := send(syncLine(upserts, cursor.ackID(upserts, row.SyncID(), settledID), toUpsert(row))); err != nil {
 					return err
 				}
 			}
@@ -185,6 +195,10 @@ func (s *SyncService) Stream(ctx context.Context, plan SyncPlan, send SyncSender
 	if err != nil {
 		return err
 	}
+	settledID, err := s.repo.SettledID(ctx)
+	if err != nil {
+		return err
+	}
 	resetBefore, err := s.repo.ResetBefore(ctx)
 	if err != nil {
 		return err
@@ -200,7 +214,7 @@ func (s *SyncService) Stream(ctx context.Context, plan SyncPlan, send SyncSender
 	}
 
 	for _, stream := range plan.streams {
-		if err := stream.run(ctx, s.repo, plan.cursor, nowID, send); err != nil {
+		if err := stream.run(ctx, s.repo, plan.cursor, nowID, settledID, send); err != nil {
 			return fmt.Errorf("stream %s: %w", stream.Request, err)
 		}
 	}

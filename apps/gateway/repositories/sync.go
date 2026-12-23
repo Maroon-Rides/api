@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/samber/lo"
 	"github.com/uptrace/bun"
 
 	"github.com/MaroonRides/api/internal/db/model"
@@ -34,6 +35,27 @@ func (r *SyncRepository) NowID(ctx context.Context) (uuid.UUID, error) {
 		return uuid.Nil, fmt.Errorf("mint now id: %w", err)
 	}
 	return id, nil
+}
+
+// SettledID returns an id older than every write to a synced table that has not committed yet.
+// Such a write can still commit rows with ids from any time since its transaction started.
+func (r *SyncRepository) SettledID(ctx context.Context) (uuid.UUID, error) {
+	tables := lo.FlatMap(model.SyncTables, func(t sync.Table, _ int) []string { return []string{t.Name, t.Audit} })
+
+	var settled time.Time
+	err := r.db.NewSelect().
+		ColumnExpr("least(now(), min(activity.xact_start))").
+		TableExpr("pg_locks AS lock").
+		Join("JOIN pg_class AS class ON class.oid = lock.relation").
+		Join("JOIN pg_stat_activity AS activity ON activity.pid = lock.pid").
+		Where("lock.mode = 'RowExclusiveLock'").
+		Where("activity.datname = current_database()").
+		Where("class.relname IN (?)", bun.In(tables)).
+		Scan(ctx, &settled)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("read oldest open write: %w", err)
+	}
+	return sync.OldestID(settled.Add(-NowIDLag)), nil
 }
 
 // ResetBefore returns the reset floor, or a nil uuid when none is set.
