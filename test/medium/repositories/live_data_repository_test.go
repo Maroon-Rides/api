@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
@@ -33,13 +34,14 @@ var _ = Describe("LiveDataRepository", Label("medium", "repository"), func() {
 		return ok
 	}
 
-	It("reports a route available only after its first fetch is marked", func() {
-		Expect(repo.RefreshLiveDataSubscriptions(ctx, uuid.New(), []uuid.UUID{net.Route.ID})).To(Succeed())
+	It("reports a route available only while its departures are fresh", func() {
 		Expect(available()).To(BeFalse())
 
-		test.Exec(bundb, `UPDATE "route" SET "liveDataAvailable" = TRUE WHERE "id" = ?`, net.Route.ID)
-
+		test.AgeDepartures(bundb, net.Route.ID, model.DeparturesFreshFor-5*time.Second)
 		Expect(available()).To(BeTrue())
+
+		test.AgeDepartures(bundb, net.Route.ID, model.DeparturesFreshFor+time.Second)
+		Expect(available()).To(BeFalse())
 	})
 
 	It("keeps the subscription of a route it no longer refreshes", func() {

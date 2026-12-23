@@ -99,3 +99,8 @@ func UUIDv7Ago(bundb *bun.DB, ago time.Duration) uuid.UUID {
 	ExpectWithOffset(1, err).NotTo(HaveOccurred())
 	return id
 }
+
+// AgeDepartures makes a route's departures look synced that long ago.
+func AgeDepartures(bundb *bun.DB, routeID uuid.UUID, age time.Duration) {
+	Exec(bundb, `UPDATE "route" SET "departuresSyncedAt" = NOW() - make_interval(secs => ?) WHERE "id" = ?`, age.Seconds(), routeID)
+}

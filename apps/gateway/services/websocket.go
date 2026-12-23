@@ -82,8 +82,8 @@ func (s *WebsocketService) ClientDisconnected(clientID uuid.UUID, client Websock
 }
 
 // Subscribe moves the client to routeID, leaving any route it was on.
-// A client joining after the route's first fetch gets the current data straight away;
-// one joining before it gets the data from LiveDataAvailable.
+// A client joining a route with fresh data gets it straight away;
+// any other client gets the data from LiveDataAvailable.
 func (s *WebsocketService) Subscribe(ctx context.Context, client WebsocketClient, routeID uuid.UUID) error {
 	joined, isFirst := s.join(client, routeID, s.routeLabel(ctx, routeID))
 	if !joined {
@@ -173,7 +173,7 @@ func (s *WebsocketService) send(client WebsocketClient, routeID uuid.UUID, messa
 	s.metrics.MessagesSent.Inc()
 }
 
-// Unsubscribe leaves the stored subscription alone, which starts the route's grace period.
+// Unsubscribe leaves the stored subscription to go stale.
 func (s *WebsocketService) Unsubscribe(client WebsocketClient) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

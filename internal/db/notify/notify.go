@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"github.com/uptrace/bun"
+
+	"github.com/MaroonRides/api/internal/db/model"
 )
 
 const reconcileLock = 0x4e4f5449
@@ -13,7 +15,7 @@ const reconcileLock = 0x4e4f5449
 // LiveDataSubscriptionsChannel carries the routeId of a route's first subscription.
 const LiveDataSubscriptionsChannel = "live_data_subscriptions"
 
-// LiveDataAvailableChannel carries the routeId of a route whose first fetch finished.
+// LiveDataAvailableChannel carries the routeId of a route whose departures became fresh.
 const LiveDataAvailableChannel = "live_data_available"
 
 // VehiclesChannel and DeparturesChannel carry the routeId of a route whose rows changed.
@@ -44,27 +46,6 @@ CREATE TRIGGER live_data_subscriptions_notify
   AFTER INSERT ON "live_data_subscriptions"
   FOR EACH ROW EXECUTE FUNCTION live_data_subscriptions_notify();`, LiveDataSubscriptionsChannel)
 
-// A route's live data stops refreshing once its last subscriber leaves.
-const liveDataUnavailableDDL = `
-CREATE OR REPLACE FUNCTION live_data_subscriptions_unavailable() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  UPDATE "route" SET "liveDataAvailable" = FALSE
-  WHERE "liveDataAvailable"
-    AND "id" IN (SELECT "routeId" FROM deleted)
-    AND NOT EXISTS (
-      SELECT 1 FROM "live_data_subscriptions" s WHERE s."routeId" = "route"."id"
-    );
-  RETURN NULL;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS live_data_subscriptions_unavailable ON "live_data_subscriptions";
-CREATE TRIGGER live_data_subscriptions_unavailable
-  AFTER DELETE ON "live_data_subscriptions"
-  REFERENCING OLD TABLE AS deleted
-  FOR EACH STATEMENT EXECUTE FUNCTION live_data_subscriptions_unavailable();`
-
 var liveDataAvailableDDL = fmt.Sprintf(`
 CREATE OR REPLACE FUNCTION live_data_available_notify() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -76,9 +57,12 @@ $$;
 
 DROP TRIGGER IF EXISTS live_data_available_notify ON "route";
 CREATE TRIGGER live_data_available_notify
-  AFTER UPDATE OF "liveDataAvailable" ON "route"
-  FOR EACH ROW WHEN (NEW."liveDataAvailable" AND NOT OLD."liveDataAvailable")
-  EXECUTE FUNCTION live_data_available_notify();`, LiveDataAvailableChannel)
+  AFTER UPDATE OF "departuresSyncedAt" ON "route"
+  FOR EACH ROW WHEN (
+    OLD."departuresSyncedAt" IS NULL
+    OR NEW."departuresSyncedAt" - OLD."departuresSyncedAt" >= make_interval(secs => %[2]v)
+  )
+  EXECUTE FUNCTION live_data_available_notify();`, LiveDataAvailableChannel, model.DeparturesFreshFor.Seconds())
 
 // Postgres folds identical notifications within a transaction, so a sync that
 // touches every row of a route still notifies that route once.
@@ -111,9 +95,6 @@ func Reconcile(ctx context.Context, db *bun.DB) error {
 		}
 		if _, err := tx.ExecContext(ctx, liveDataSubscriptionsDDL); err != nil {
 			return fmt.Errorf("reconcile live_data_subscriptions notify trigger: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, liveDataUnavailableDDL); err != nil {
-			return fmt.Errorf("reconcile live_data_subscriptions unavailable trigger: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, liveDataAvailableDDL); err != nil {
 			return fmt.Errorf("reconcile live_data_available notify trigger: %w", err)
