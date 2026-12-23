@@ -42,20 +42,20 @@ func (r *SyncRepository) NowID(ctx context.Context) (uuid.UUID, error) {
 func (r *SyncRepository) SettledID(ctx context.Context) (uuid.UUID, error) {
 	tables := lo.FlatMap(model.SyncTables, func(t sync.Table, _ int) []string { return []string{t.Name, t.Audit} })
 
-	var id uuid.UUID
+	var settled time.Time
 	err := r.db.NewSelect().
-		ColumnExpr("uuidv7(least(now(), min(activity.xact_start)) - clock_timestamp() - make_interval(secs => ?))", NowIDLag.Seconds()).
+		ColumnExpr("least(now(), min(activity.xact_start))").
 		TableExpr("pg_locks AS lock").
 		Join("JOIN pg_class AS class ON class.oid = lock.relation").
 		Join("JOIN pg_stat_activity AS activity ON activity.pid = lock.pid").
 		Where("lock.mode = 'RowExclusiveLock'").
 		Where("activity.datname = current_database()").
 		Where("class.relname IN (?)", bun.In(tables)).
-		Scan(ctx, &id)
+		Scan(ctx, &settled)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("mint settled id: %w", err)
+		return uuid.Nil, fmt.Errorf("read oldest open write: %w", err)
 	}
-	return id, nil
+	return sync.OldestID(settled.Add(-NowIDLag)), nil
 }
 
 // ResetBefore returns the reset floor, or a nil uuid when none is set.

@@ -10,21 +10,11 @@ import (
 	"github.com/MaroonRides/api/internal/db/sync"
 )
 
-func uuidV7At(at time.Time) uuid.UUID {
-	id := uuid.Must(uuid.NewV7())
-	ms := at.UnixMilli()
-	for i := 5; i >= 0; i-- {
-		id[i] = byte(ms)
-		ms >>= 8
-	}
-	return id
-}
-
 var _ = Describe("MintedAt", Label("unit"), func() {
 	It("reads the uuidv7 timestamp", func() {
 		at := time.Date(2026, 9, 27, 12, 30, 15, int(250*time.Millisecond), time.UTC)
 
-		minted, ok := sync.MintedAt(uuidV7At(at))
+		minted, ok := sync.MintedAt(sync.OldestID(at))
 		Expect(ok).To(BeTrue())
 		Expect(minted).To(BeTemporally("==", at))
 	})
@@ -45,9 +35,9 @@ var _ = Describe("Expired", Label("unit"), func() {
 		func(id uuid.UUID, expired bool) {
 			Expect(sync.Expired(id, now)).To(Equal(expired))
 		},
-		Entry("just now", uuidV7At(now), false),
-		Entry("a minute inside the window", uuidV7At(now.Add(-sync.ResetAfter+time.Minute)), false),
-		Entry("a minute past the window", uuidV7At(now.Add(-sync.ResetAfter-time.Minute)), true),
+		Entry("just now", sync.OldestID(now), false),
+		Entry("a minute inside the window", sync.OldestID(now.Add(-sync.ResetAfter+time.Minute)), false),
+		Entry("a minute past the window", sync.OldestID(now.Add(-sync.ResetAfter-time.Minute)), true),
 		Entry("not a uuidv7", uuid.New(), true),
 	)
 
