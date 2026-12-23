@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/samber/lo"
 	"github.com/uptrace/bun"
 
 	"github.com/MaroonRides/api/internal/db/model"
@@ -32,6 +33,27 @@ func (r *SyncRepository) NowID(ctx context.Context) (uuid.UUID, error) {
 	err := r.db.NewRaw("SELECT uuidv7(-make_interval(secs => ?))", NowIDLag.Seconds()).Scan(ctx, &id)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("mint now id: %w", err)
+	}
+	return id, nil
+}
+
+// SettledID returns an id older than every write to a synced table that has not committed yet.
+// Such a write can still commit rows with ids from any time since its transaction started.
+func (r *SyncRepository) SettledID(ctx context.Context) (uuid.UUID, error) {
+	tables := lo.FlatMap(model.SyncTables, func(t sync.Table, _ int) []string { return []string{t.Name, t.Audit} })
+
+	var id uuid.UUID
+	err := r.db.NewSelect().
+		ColumnExpr("uuidv7(least(now(), min(activity.xact_start)) - clock_timestamp() - make_interval(secs => ?))", NowIDLag.Seconds()).
+		TableExpr("pg_locks AS lock").
+		Join("JOIN pg_class AS class ON class.oid = lock.relation").
+		Join("JOIN pg_stat_activity AS activity ON activity.pid = lock.pid").
+		Where("lock.mode = 'RowExclusiveLock'").
+		Where("activity.datname = current_database()").
+		Where("class.relname IN (?)", bun.In(tables)).
+		Scan(ctx, &id)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("mint settled id: %w", err)
 	}
 	return id, nil
 }

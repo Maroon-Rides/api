@@ -334,6 +334,54 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		})
 	})
 
+	Describe("a write that commits after a newer one was synced", func() {
+		const rename = `UPDATE "stop" SET "name" = 'renamed' WHERE "id" = ?`
+
+		var slow, fast model.Stop
+		var tx bun.Tx
+
+		BeforeEach(func() {
+			slow = test.CreateNetwork(bundb, "01").Stop
+			fast = test.CreateNetwork(bundb, "02").Stop
+			client.sync(requests.StopsV1)
+
+			var err error
+			tx, err = bundb.BeginTx(context.Background(), nil)
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { _ = tx.Rollback() })
+		})
+
+		DescribeTable("is still sent",
+			func(write string, entity dtos.SyncEntityType) {
+				_, err := tx.Exec(write, slow.ID)
+				Expect(err).NotTo(HaveOccurred())
+				waitPastNowIDLag()
+				test.Exec(bundb, rename, fast.ID)
+				Expect(types(client.sync(requests.StopsV1))).To(Equal([]dtos.SyncEntityType{entities.StopV1, entities.SyncCompleteV1}))
+				Expect(tx.Commit()).To(Succeed())
+
+				Expect(types(client.sync(requests.StopsV1))).To(ContainElement(entity))
+				Expect(types(client.sync(requests.StopsV1))).To(Equal([]dtos.SyncEntityType{entities.SyncCompleteV1}))
+			},
+			Entry("as an upsert", rename, entities.StopV1),
+			Entry("as a delete", `DELETE FROM "stop" WHERE "id" = ?`, entities.StopDeleteV1),
+		)
+
+		It("does not move an ack back when the transaction is older than the ack", func() {
+			waitPastNowIDLag()
+			test.Exec(bundb, rename, fast.ID)
+			client.sync(requests.StopsV1)
+			held := client.acks[entities.StopV1]
+
+			_, err := tx.Exec(rename, slow.ID)
+			Expect(err).NotTo(HaveOccurred())
+			test.Exec(bundb, `UPDATE "stop" SET "name" = 'again' WHERE "id" = ?`, fast.ID)
+			client.sync(requests.StopsV1)
+
+			Expect(client.acks[entities.StopV1]).To(Equal(held))
+		})
+	})
+
 	Describe("reset", func() {
 		BeforeEach(func() {
 			test.CreateNetwork(bundb, "01")

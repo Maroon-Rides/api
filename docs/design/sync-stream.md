@@ -83,7 +83,7 @@ Each entity type has a payload schema named `Sync<Entity>`: `RouteV1` carries `S
 
 ## Acks
 
-The format is `<SyncEntityType>|<uuid>`, the same as Immich's `toAck`. The uuid is the row's `updateId` for upserts, the tombstone `id` for deletes, and `nowId` for `SyncCompleteV1`.
+The format is `<SyncEntityType>|<uuid>`, the same as Immich's `toAck`. The uuid is at most the row's `updateId` for upserts, at most the tombstone `id` for deletes, and `nowId` for `SyncCompleteV1`.
 
 The client:
 
@@ -92,13 +92,15 @@ The client:
 - sends every stored ack on the next request
 - drops the acks for a request type when it stops requesting it
 
+An open transaction can still commit rows with ids from any time since it started. So an ack never goes past the start of the oldest open write to a synced table, and never behind the client's previous ack. The client gets the rows past its ack again on the next sync, which is harmless.
+
 The server parses the acks into a cursor keyed by entity type. It never trusts an ack beyond "rows after this id". A forged or stale ack only affects that one client.
 
 ## Stream
 
 1. Parse and validate the request.
 2. If the `SyncCompleteV1` ack was minted more than 30 days ago, send `SyncResetV1` and end the stream. Tombstones older than 31 days may be gone, so the client could be missing deletes. `Cursor.Stale` already does the age check.
-3. Mint `nowId = uuidv7(now() - 1ms)` in Postgres. Every query below is bounded by `< nowId`, so rows written during the stream wait for the next sync.
+3. Mint `nowId = uuidv7(now() - 1ms)` in Postgres, and `settledId`, which limits the acks as described above. Every query below is bounded by `< nowId`, so rows written during the stream wait for the next sync.
 4. For each requested type in the server's fixed order:
    1. deletes: tombstones with `id > ack`, `id < nowId`, ordered by `id`
    2. upserts: rows with `updateId > ack`, `updateId < nowId`, ordered by `updateId`
@@ -134,7 +136,7 @@ When the client gets `SyncResetV1`, it wipes every synced table and every stored
 - [dtos/sync.go](../../apps/gateway/dtos/sync.go): the `SyncRequestType` and `SyncEntityType` enums, `SyncRequest`, and `SyncStreamLine`.
 - [dtos/sync_payloads.go](../../apps/gateway/dtos/sync_payloads.go): the `Sync<Entity>` payloads, their model mappers, and `SyncPayloads`, the entity → payload map the OpenAPI union is built from.
 - [services/sync.go](../../apps/gateway/services/sync.go): `SyncStreams`, the ordered registry of request types. Ack parsing, planning, and streaming.
-- [repositories/sync.go](../../apps/gateway/repositories/sync.go): `NowID`, plus `Upserts` and `Deletes` iterators bounded by ack and `nowId`.
+- [repositories/sync.go](../../apps/gateway/repositories/sync.go): `NowID` and `SettledID`, plus `Upserts` and `Deletes` iterators bounded by ack and `nowId`.
 - [controllers/sync.go](../../apps/gateway/controllers/sync.go): writes JSON lines straight to the response. The status line waits for the first line, so an error before any data still gets a proper error response.
 - [controllers/sync_openapi.go](../../apps/gateway/controllers/sync_openapi.go): builds the `SyncStreamLine` union.
 
@@ -148,5 +150,4 @@ The unit specs fail if any of these is missing.
 
 ## Open questions
 
-1. Rows committed out of `updateId` order can be skipped. The bump trigger mints `updateId` with `clock_timestamp()` inside the writing transaction. If a requester transaction mints an id, then another transaction commits a later id, and a client syncs between the two commits, that client acks past the first id and never sees that row. Immich has the same gap. The requester does not open explicit transactions today, so each window lasts one bulk upsert statement. Pulling `nowId` back by more than the slowest upsert, for example a few seconds, closes the gap.
-2. Is 30 days without opening the app the right cutoff for a full reset?
+1. Is 30 days without opening the app the right cutoff for a full reset?
