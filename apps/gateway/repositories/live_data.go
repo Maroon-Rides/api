@@ -19,7 +19,7 @@ func NewLiveDataRepository(db *bun.DB) *LiveDataRepository {
 }
 
 // RefreshLiveDataSubscriptions adds or refreshes clientID's subscription to each route.
-// A route left out keeps its row until the requester reaps it.
+// A route left out keeps its row until it goes stale.
 func (r *LiveDataRepository) RefreshLiveDataSubscriptions(ctx context.Context, clientID uuid.UUID, routeIDs []uuid.UUID) error {
 	if len(routeIDs) == 0 {
 		return nil
@@ -38,13 +38,13 @@ func (r *LiveDataRepository) RefreshLiveDataSubscriptions(ctx context.Context, c
 }
 
 func (r *LiveDataRepository) IsLiveDataAvailable(ctx context.Context, routeID uuid.UUID) (bool, error) {
-	var available bool
+	var route model.Route
 	err := r.db.NewSelect().
-		Model((*model.Route)(nil)).
-		Column("liveDataAvailable").
+		Model(&route).
+		Column("departuresSyncedAt").
 		Where("? = ?", bun.Ident("id"), routeID).
-		Scan(ctx, &available)
-	return available, err
+		Scan(ctx)
+	return route.HasFreshDepartures(), err
 }
 
 func (r *LiveDataRepository) GetRouteShortName(ctx context.Context, routeID uuid.UUID) (string, error) {

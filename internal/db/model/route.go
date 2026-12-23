@@ -9,6 +9,9 @@ import (
 	"github.com/MaroonRides/api/internal/db/sync"
 )
 
+// DeparturesFreshFor is how old stored departures can be before a new subscriber needs a new fetch.
+const DeparturesFreshFor = 45 * time.Second
+
 type Route struct {
 	bun.BaseModel `bun:"table:route"`
 	sync.Syncable
@@ -24,7 +27,11 @@ type Route struct {
 	Active        bool       `bun:"active,notnull,default:true"`
 	DeactivatedAt *time.Time `bun:"deactivatedAt" sync:"nosync"`
 
-	LiveDataAvailable bool `bun:"liveDataAvailable,notnull,default:false" sync:"nosync"`
+	DeparturesSyncedAt *time.Time `bun:"departuresSyncedAt" sync:"nosync"`
+}
+
+func (r Route) HasFreshDepartures() bool {
+	return r.DeparturesSyncedAt != nil && time.Since(*r.DeparturesSyncedAt) < DeparturesFreshFor
 }
 
 type RouteAudit struct {

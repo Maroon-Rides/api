@@ -1,4 +1,4 @@
-h1:oI+ueGWwNfo+sZERLbNmteLtcZOujaRFPPEPKW1PE90=
+h1:TSjd9Ln+HaO/TvUZF63KFw6pdeqrN/qm05LU7/ntTCc=
 20260927192657_initial_tables.sql h1:MvX5nd5hspGOKgoPp5crmIjsXj++Bik6/7p5g2deFqo=
 20260927202630_passenger_count.sql h1:wrAWgyra+WZe0q0DxXT8c8K87Jgsbgtp3SnrFX+/hcQ=
 20260927222835_stop_schedule.sql h1:9CXXfeiycy5z/XG2sjzhHGuhBfvADJy2oovAiWuE1aQ=
@@ -12,3 +12,4 @@ h1:oI+ueGWwNfo+sZERLbNmteLtcZOujaRFPPEPKW1PE90=
 20261001164832_direction_stop_timepoint_default.sql h1:DLlPM/Qb60yBstp74J+TPnZGVJRfnNGXAyHiLhItMzg=
 20261002042012_stops_per_direction.sql h1:uF7e1xHYwpgkecuaMxuoFVLj+u/1NhHejwlzLddM+AA=
 20261114195046_route_is_loop.sql h1:Ahi44xWzIVdbm8d5PbT5Wp8JB7WuDOuTDzHJKSRzlkk=
+20261223043710_departures_synced_at.sql h1:VUmUL+ACGtXkIX3ukSLwHojqNDrJ7jN4NOPQNoUgRhg=

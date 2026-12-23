@@ -22,16 +22,18 @@ import (
 	"github.com/MaroonRides/api/test"
 )
 
-const nextDepartTimesPath = "/RouteMap/GetNextDepartTimes"
+const (
+	nextDepartTimesPath = "/RouteMap/GetNextDepartTimes"
+	vehiclesPath        = "/RouteMap/GetVehicles"
+)
 
 var routeDirectionKeyField = regexp.MustCompile(`^routeDirectionKeys\[(\d+)\]\[(routeKey|directionKey)\]$`)
 
 // fakeBusAPI records the route directions asked for at each stop.
 type fakeBusAPI struct {
-	mu       sync.Mutex
-	requests map[string][][]busapi.RouteDirectionPair
-	// onRequest runs before the response and reports whether the request succeeds.
-	onRequest func(stopCode string) bool
+	mu          sync.Mutex
+	requests    map[string][][]busapi.RouteDirectionPair
+	failingStop string
 }
 
 func newFakeBusAPI() (*fakeBusAPI, *busapi.Client) {
@@ -49,6 +51,11 @@ func newFakeBusAPI() (*fakeBusAPI, *busapi.Client) {
 
 func (f *fakeBusAPI) serve(w http.ResponseWriter, r *http.Request) {
 	defer GinkgoRecover()
+	if r.URL.Path == vehiclesPath {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `[]`)
+		return
+	}
 	Expect(r.URL.Path).To(Equal(nextDepartTimesPath))
 
 	body, err := io.ReadAll(r.Body)
@@ -60,7 +67,7 @@ func (f *fakeBusAPI) serve(w http.ResponseWriter, r *http.Request) {
 	f.requests[form.Get("stopCode")] = append(f.requests[form.Get("stopCode")], routeDirectionPairs(form))
 	f.mu.Unlock()
 
-	if f.onRequest != nil && !f.onRequest(form.Get("stopCode")) {
+	if f.failingStop != "" && form.Get("stopCode") == f.failingStop {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -137,36 +144,25 @@ var _ = Describe("LiveDataService departures", func() {
 		Expect(fake.requests[b.Stop.SourceID]).To(ConsistOf(ConsistOf(pairOf(b))))
 	})
 
-	It("turns live data on for a subscribed route whose first fetch failed", func() {
-		subscribe(bundb, a.Route.ID)
-
-		Expect(svc.SyncSubscribedDepartures(ctx)).To(Succeed())
-
-		Expect(liveDataAvailable(bundb, a.Route.ID)).To(BeTrue())
-		Expect(liveDataAvailable(bundb, b.Route.ID)).To(BeFalse())
-	})
-
-	It("leaves live data off only for a route whose every request failed", func() {
+	It("marks a route synced unless its every request failed", func() {
 		subscribe(bundb, a.Route.ID)
 		subscribe(bundb, b.Route.ID)
-		fake.onRequest = func(stopCode string) bool { return stopCode != sharedID }
+		fake.failingStop = sharedID
 
 		Expect(svc.SyncSubscribedDepartures(ctx)).To(Succeed())
 
-		Expect(liveDataAvailable(bundb, a.Route.ID)).To(BeFalse())
-		Expect(liveDataAvailable(bundb, b.Route.ID)).To(BeTrue())
+		Expect(hasFreshDepartures(bundb, a.Route.ID)).To(BeFalse())
+		Expect(hasFreshDepartures(bundb, b.Route.ID)).To(BeTrue())
 	})
 
-	It("leaves live data off when the last subscription ends during the poll", func() {
-		subscribe(bundb, a.Route.ID)
-		fake.onRequest = func(string) bool {
-			test.Exec(bundb, `DELETE FROM "live_data_subscriptions"`)
-			return true
-		}
+	It("fetches for a new subscription only when the departures are not fresh", func() {
+		test.AgeDepartures(bundb, a.Route.ID, model.DeparturesFreshFor-5*time.Second)
+		Expect(svc.SubscriptionAdded(ctx, a.Route.ID)).To(Succeed())
+		Expect(fake.requests).To(BeEmpty())
 
-		Expect(svc.SyncSubscribedDepartures(ctx)).To(Succeed())
-
-		Expect(liveDataAvailable(bundb, a.Route.ID)).To(BeFalse())
+		test.AgeDepartures(bundb, a.Route.ID, model.DeparturesFreshFor)
+		Expect(svc.SubscriptionAdded(ctx, a.Route.ID)).To(Succeed())
+		Expect(fake.requests).To(HaveKey(sharedID))
 	})
 
 	It("leaves unsubscribed routes out of a shared stop", func() {
@@ -178,10 +174,10 @@ var _ = Describe("LiveDataService departures", func() {
 		Expect(fake.requests[sharedID]).To(ConsistOf(ConsistOf(pairOf(a))))
 	})
 
-	It("leaves out routes in their grace period", func() {
+	It("leaves out routes whose only subscription went stale", func() {
 		subscribe(bundb, a.Route.ID)
 		subscribe(bundb, b.Route.ID)
-		lastRefreshed(bundb, b.Route.ID, model.LiveDataSubscriptionActiveWithin+time.Second)
+		makeStale(bundb, b.Route.ID)
 
 		Expect(svc.SyncSubscribedDepartures(ctx)).To(Succeed())
 
@@ -208,37 +204,27 @@ var _ = Describe("LiveDataService subscription reaper", func() {
 		stale = test.CreateNetwork(bundb, "stale")
 		subscribe(bundb, fresh.Route.ID)
 		subscribe(bundb, stale.Route.ID)
-		test.Exec(bundb, `UPDATE "route" SET "liveDataAvailable" = TRUE`)
-		lastRefreshed(bundb, fresh.Route.ID, model.LiveDataSubscriptionGracePeriod)
-		lastRefreshed(bundb, stale.Route.ID, model.LiveDataSubscriptionStaleAfter+time.Second)
+		makeStale(bundb, stale.Route.ID)
 	})
 
-	It("deletes only subscriptions past their grace period", func() {
+	It("deletes only stale subscriptions", func() {
 		Expect(svc.ReapStaleSubscriptions(ctx)).To(Succeed())
 
 		var routeIDs []uuid.UUID
 		Expect(bundb.NewSelect().Model((*model.LiveDataSubscription)(nil)).Column("routeId").Scan(ctx, &routeIDs)).To(Succeed())
 		Expect(routeIDs).To(Equal([]uuid.UUID{fresh.Route.ID}))
 	})
-
-	It("turns live data off for a route left with no subscriptions", func() {
-		Expect(svc.ReapStaleSubscriptions(ctx)).To(Succeed())
-
-		Expect(liveDataAvailable(bundb, stale.Route.ID)).To(BeFalse())
-		Expect(liveDataAvailable(bundb, fresh.Route.ID)).To(BeTrue())
-	})
 })
 
-func lastRefreshed(bundb *bun.DB, routeID uuid.UUID, ago time.Duration) {
+func makeStale(bundb *bun.DB, routeID uuid.UUID) {
 	test.Exec(bundb,
 		`UPDATE "live_data_subscriptions" SET "lastUpdatedAt" = NOW() - make_interval(secs => ?) WHERE "routeId" = ?`,
-		ago.Seconds(), routeID)
+		(model.LiveDataSubscriptionStaleAfter + time.Second).Seconds(), routeID)
 }
 
-func liveDataAvailable(bundb *bun.DB, routeID uuid.UUID) bool {
-	var available bool
-	err := bundb.NewSelect().Model((*model.Route)(nil)).Column("liveDataAvailable").
-		Where(`"id" = ?`, routeID).Scan(context.Background(), &available)
+func hasFreshDepartures(bundb *bun.DB, routeID uuid.UUID) bool {
+	var route model.Route
+	err := bundb.NewSelect().Model(&route).Where(`"id" = ?`, routeID).Scan(context.Background())
 	ExpectWithOffset(1, err).NotTo(HaveOccurred())
-	return available
+	return route.HasFreshDepartures()
 }

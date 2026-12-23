@@ -103,13 +103,13 @@ func (r *RouteDataRepository) GetDepartureTargets(ctx context.Context, routeIDs 
 	return targets, err
 }
 
-// GetSubscribedRouteIDs leaves out subscriptions not refreshed within activeWithin.
-func (r *RouteDataRepository) GetSubscribedRouteIDs(ctx context.Context, activeWithin time.Duration) ([]uuid.UUID, error) {
+// GetSubscribedRouteIDs leaves out subscriptions not refreshed within staleAfter.
+func (r *RouteDataRepository) GetSubscribedRouteIDs(ctx context.Context, staleAfter time.Duration) ([]uuid.UUID, error) {
 	var routeIDs []uuid.UUID
 	err := r.db.NewSelect().
 		Model((*model.LiveDataSubscription)(nil)).
 		ColumnExpr(`DISTINCT ?`, bun.Ident("routeId")).
-		Where(`? >= NOW() - make_interval(secs => ?)`, bun.Ident("lastUpdatedAt"), activeWithin.Seconds()).
+		Where(`? >= NOW() - make_interval(secs => ?)`, bun.Ident("lastUpdatedAt"), staleAfter.Seconds()).
 		Scan(ctx, &routeIDs)
 
 	return routeIDs, err
@@ -126,23 +126,15 @@ func (r *RouteDataRepository) DeleteStaleSubscriptions(ctx context.Context, stal
 	return res.RowsAffected()
 }
 
-// MarkLiveDataAvailable leaves out routes with no subscription. The lock makes a delete of the last one
-// wait, so its trigger sees the new value and clears it.
-func (r *RouteDataRepository) MarkLiveDataAvailable(ctx context.Context, routeIDs []uuid.UUID) error {
+func (r *RouteDataRepository) MarkDeparturesSynced(ctx context.Context, routeIDs []uuid.UUID) error {
 	if len(routeIDs) == 0 {
 		return nil
 	}
 
-	subscribed := r.db.NewSelect().
-		Model((*model.LiveDataSubscription)(nil)).
-		Column("routeId").
-		Where("? IN (?)", bun.Ident("routeId"), bun.In(routeIDs)).
-		For("KEY SHARE")
 	_, err := r.db.NewUpdate().
 		Model((*model.Route)(nil)).
-		Set("? = TRUE", bun.Ident("liveDataAvailable")).
-		Where("? IN (?)", bun.Ident("id"), subscribed).
-		Where("NOT ?", bun.Ident("liveDataAvailable")).
+		Set("? = NOW()", bun.Ident("departuresSyncedAt")).
+		Where("? IN (?)", bun.Ident("id"), bun.In(routeIDs)).
 		Exec(ctx)
 	return err
 }
