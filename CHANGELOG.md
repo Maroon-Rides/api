@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.9.3](https://github.com/Maroon-Rides/api/compare/v1.9.2...v1.9.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **live-data:** keep a route's live data for 30 seconds after its last client leaves ([#20](https://github.com/Maroon-Rides/api/issues/20)) ([c317241](https://github.com/Maroon-Rides/api/commit/c317241535c3432f9f9667125e32a7150920ccb6))
+* **requester:** skip stop amenity writes that change nothing ([#19](https://github.com/Maroon-Rides/api/issues/19)) ([6cd822c](https://github.com/Maroon-Rides/api/commit/6cd822c1d3d72b8efff50ae12261cceaaec583b4))
+* **requester:** write only the rows that changed in each sync ([#21](https://github.com/Maroon-Rides/api/issues/21)) ([bdcd222](https://github.com/Maroon-Rides/api/commit/bdcd222a50c5f4781839c3b269f7712cbdd0cd50))
+* **sync:** stop losing changes that commit after a newer one was synced ([#25](https://github.com/Maroon-Rides/api/issues/25)) ([ef9d8e2](https://github.com/Maroon-Rides/api/commit/ef9d8e26996460ee66056ecba985ecceb10475d1))
+* **sync:** stop sending deletes for past timetables ([#23](https://github.com/Maroon-Rides/api/issues/23)) ([6aadc0b](https://github.com/Maroon-Rides/api/commit/6aadc0b7f7f4f81d60c40f263c1b16ffed2215ac))
+
 ## [1.9.2](https://github.com/Maroon-Rides/api/compare/v1.9.1...v1.9.2) (2026-12-09)
 
 
