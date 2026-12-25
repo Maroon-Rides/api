@@ -202,7 +202,7 @@ var _ = Describe("broken upstream backend", Label("unit"), func() {
 
 		_, err := client.GetActiveRoutes(ctx)
 
-		Expect(err).To(MatchError(ContainSubstring("Client.Timeout")))
+		Expect(err).To(MatchError(context.DeadlineExceeded))
 		Expect(u.snapshot().sessionCookie).To(Equal([]string{"", healthyCookie}))
 		Expect(u.snapshot().apiCalls).To(Equal(1))
 	})
