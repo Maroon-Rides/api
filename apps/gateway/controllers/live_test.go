@@ -2,6 +2,7 @@ package controllers_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 
@@ -28,6 +29,7 @@ type liveRepo struct {
 	names   map[uuid.UUID]string
 	fresh   bool
 	release chan struct{}
+	err     error
 
 	mu     sync.Mutex
 	writes [][]uuid.UUID
@@ -43,7 +45,7 @@ func (r *liveRepo) RefreshLiveDataSubscriptions(_ context.Context, _ uuid.UUID, 
 	if r.release != nil {
 		<-r.release
 	}
-	return nil
+	return r.err
 }
 
 func (r *liveRepo) stored() [][]uuid.UUID {
@@ -135,7 +137,7 @@ var _ = Describe("LiveController", Label("unit"), func() {
 		Expect(repo.stored()).To(BeEmpty())
 	})
 
-	It("answers two clients that join together only after the subscription is stored", func() {
+	It("stores the subscription for each of two clients that join together, before it answers them", func() {
 		repo.release = make(chan struct{})
 		app := startLive()
 		answered := make(chan struct{}, 2)
@@ -149,22 +151,25 @@ var _ = Describe("LiveController", Label("unit"), func() {
 		}
 
 		Eventually(func() int { return app.Get[*gusset.LiveRooms]().Connections(routeA.String()) }).Should(Equal(2))
-		Eventually(repo.stored).Should(HaveLen(1))
+		Eventually(repo.stored).Should(HaveLen(2))
 		Consistently(answered, "100ms").ShouldNot(Receive())
 		close(repo.release)
 		Eventually(answered).Should(Receive())
 		Eventually(answered).Should(Receive())
-		Expect(repo.stored()).To(Equal([][]uuid.UUID{{routeA}}))
+		Expect(repo.stored()).To(Equal([][]uuid.UUID{{routeA}, {routeA}}))
 	})
 
-	It("stores a route again after a write without it", func() {
-		live := startLive().Visitor().Live("/live")
-
+	It("keeps a client on its route when the subscription for the next one cannot be stored", func() {
+		app := startLive()
+		live := app.Visitor().Live("/live")
 		choose(live, routeA)
-		choose(live, routeB)
-		choose(live, routeA)
+		repo.err = errors.New("no database")
 
-		Expect(repo.stored()).To(Equal([][]uuid.UUID{{routeA}, {routeB}, {routeA}}))
+		live.Fails("internal", selectRoute, dtos.SelectRoute{RouteID: &routeB})
+
+		rooms := app.Get[*gusset.LiveRooms]()
+		Expect(rooms.Connections(routeA.String())).To(Equal(1))
+		Expect(rooms.Connections(routeB.String())).To(BeZero())
 	})
 
 	It("counts the clients of a route until the last one leaves", func() {

@@ -32,8 +32,8 @@ func (c *LiveController) RegisterRoutes(r *web.Router) {
 	l.Send(func(e dtos.RouteVehiclesV1) ([]web.Room, dtos.RouteVehiclesV1) { return routeRooms(e.RouteID), e })
 	l.Send(func(e dtos.RouteDeparturesV1) ([]web.Room, dtos.RouteDeparturesV1) { return routeRooms(e.RouteID), e })
 	l.On(selectRouteEvent, c.selectRoute)
-	l.OnJoinRoom(roomHook(c.svc.LiveClientJoined))
-	l.OnLeaveRoom(roomHook(c.svc.LiveClientLeft))
+	l.OnJoinRoom(c.joined)
+	l.OnLeaveRoom(c.left)
 }
 
 func (c *LiveController) selectRoute(ctx context.Context, conn *web.Connection, in dtos.SelectRoute) (gusset.None, error) {
@@ -48,24 +48,30 @@ func (c *LiveController) selectRoute(ctx context.Context, conn *web.Connection, 
 	if err := conn.SetRooms(ctx, routeRooms(routeID)...); err != nil {
 		return gusset.None{}, err
 	}
-	events, err := c.svc.SubscribeLiveClient(ctx, routeID)
+	events, err := c.svc.FirstLiveEvents(ctx, routeID)
 	if err != nil {
 		return gusset.None{}, err
 	}
 	return gusset.None{}, conn.Send(lo.ToAnySlice(events)...)
 }
 
-func routeRooms(routeID uuid.UUID) []web.Room {
-	return []web.Room{web.Room(routeID.String())}
+func (c *LiveController) joined(ctx context.Context, room web.Room) error {
+	routeID, err := uuid.Parse(string(room))
+	if err != nil {
+		return err
+	}
+	return c.svc.LiveClientJoined(ctx, routeID)
 }
 
-func roomHook(handle func(context.Context, uuid.UUID)) func(context.Context, web.Room) error {
-	return func(ctx context.Context, room web.Room) error {
-		routeID, err := uuid.Parse(string(room))
-		if err != nil {
-			return err
-		}
-		handle(ctx, routeID)
-		return nil
+func (c *LiveController) left(_ context.Context, room web.Room) error {
+	routeID, err := uuid.Parse(string(room))
+	if err != nil {
+		return err
 	}
+	c.svc.LiveClientLeft(routeID)
+	return nil
+}
+
+func routeRooms(routeID uuid.UUID) []web.Room {
+	return []web.Room{web.Room(routeID.String())}
 }

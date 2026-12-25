@@ -177,31 +177,30 @@ gateway_websocket_route_clients{route="01"} 1
 `, "gateway_websocket_route_clients")
 	})
 
-	It("stores a subscription only when a route gains its first client", func() {
+	It("stores the subscription for each client that joins a route", func() {
 		first, second := &fakeClient{}, &fakeClient{}
 
 		Expect(svc.Subscribe(ctx, first, routeA)).To(Succeed())
 		Expect(svc.Subscribe(ctx, second, routeA)).To(Succeed())
-		Expect(repo.syncs).To(Equal(1))
+		Expect(repo.syncs).To(Equal(2))
 		Expect(repo.routes).To(Equal([]uuid.UUID{routeA}))
 
 		svc.Unsubscribe(first)
 		svc.ClientDisconnected(newV7(), second, "closed")
-		Expect(repo.syncs).To(Equal(1))
+		Expect(repo.syncs).To(Equal(2))
 	})
 
-	It("serves other clients while a subscription is being stored", func() {
+	It("serves clients while a subscription is being stored", func() {
 		blocking := &blockingSubscriptionRepo{writing: make(chan struct{}), release: make(chan struct{})}
 		svc := newWebsocketService(blocking, prometheus.NewRegistry())
-		first, second := &fakeClient{}, &fakeClient{}
+		client := &fakeClient{}
 
 		subscribed := make(chan error)
-		go func() { subscribed <- svc.Subscribe(ctx, first, routeA) }()
+		go func() { subscribed <- svc.Subscribe(ctx, client, routeA) }()
 		<-blocking.writing
 
-		Expect(svc.Subscribe(ctx, second, routeA)).To(Succeed())
 		svc.Broadcast(routeA, "a")
-		Expect(second.received).To(Equal([]any{"a"}))
+		Expect(client.received).To(Equal([]any{"a"}))
 
 		close(blocking.release)
 		Expect(<-subscribed).To(Succeed())
@@ -218,13 +217,15 @@ gateway_websocket_route_clients{route="01"} 1
 		Expect(client.received).To(Equal([]any{"b"}))
 	})
 
-	It("drops the client when the subscription cannot be stored", func() {
+	It("drops each client whose subscription cannot be stored", func() {
 		repo.syncErr = errors.New("no such route")
-		client := &fakeClient{}
+		first, second := &fakeClient{}, &fakeClient{}
 
-		Expect(svc.Subscribe(ctx, client, routeA)).NotTo(Succeed())
+		Expect(svc.Subscribe(ctx, first, routeA)).NotTo(Succeed())
+		Expect(svc.Subscribe(ctx, second, routeA)).NotTo(Succeed())
 		svc.Broadcast(routeA, "a")
-		Expect(client.received).To(BeEmpty())
+		Expect(first.received).To(BeEmpty())
+		Expect(second.received).To(BeEmpty())
 	})
 
 	It("sends a route's vehicles to its subscribers only", func() {

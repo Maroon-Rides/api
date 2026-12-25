@@ -46,11 +46,6 @@ type WebsocketService struct {
 	// routeLabels names routes in metrics. A short name is kept for good; the
 	// fallback ID is dropped once the route has no clients, so the lookup is retried.
 	routeLabels map[uuid.UUID]string
-
-	// refreshMu runs subscription writes one at a time, since two that lock the same rows in different orders deadlock.
-	refreshMu sync.Mutex
-	// storedRoutes are the routes of the last subscription write.
-	storedRoutes []uuid.UUID
 }
 
 func NewWebsocketService(repo LiveDataRepository, metrics *metrics.WebsocketMetrics, events *gusset.Events, liveRooms *gusset.LiveRooms) *WebsocketService {
@@ -85,38 +80,33 @@ func (s *WebsocketService) ClientDisconnected(clientID uuid.UUID, client Websock
 // A client joining a route with fresh data gets it straight away;
 // any other client gets the data from LiveDataAvailable.
 func (s *WebsocketService) Subscribe(ctx context.Context, client WebsocketClient, routeID uuid.UUID) error {
-	joined, isFirst := s.join(client, routeID, s.routeLabel(ctx, routeID))
-	if !joined {
+	if !s.join(client, routeID, s.routeLabel(ctx, routeID)) {
 		return nil
 	}
 
-	if isFirst {
-		if err := s.refreshSubscriptions(ctx); err != nil {
-			s.mu.Lock()
-			s.remove(client)
-			s.mu.Unlock()
-			return err
-		}
+	if err := s.storeSubscriptions(ctx, routeID); err != nil {
+		s.Unsubscribe(client)
+		return err
 	}
 
 	s.sendIfAvailable(ctx, client, routeID)
 	return nil
 }
 
-// join reports whether the client moved onto routeID, and whether it is the first client there.
-func (s *WebsocketService) join(client WebsocketClient, routeID uuid.UUID, label string) (joined, isFirst bool) {
+// join reports whether the client moved onto routeID.
+func (s *WebsocketService) join(client WebsocketClient, routeID uuid.UUID, label string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if current, ok := s.clientRoutes[client]; ok && current == routeID {
-		return false, false
+		return false
 	}
 	s.remove(client)
 
 	s.routes[routeID] = append(s.routes[routeID], client)
 	s.clientRoutes[client] = routeID
 	s.countSubscription(routeID, label)
-	return true, len(s.routes[routeID]) == 1
+	return true
 }
 
 // countSubscription needs mu.
@@ -145,33 +135,33 @@ func (s *WebsocketService) liveClients(routeID uuid.UUID) int {
 	return s.liveRooms.Connections(routeID.String())
 }
 
-func (s *WebsocketService) LiveClientJoined(ctx context.Context, routeID uuid.UUID) {
+func (s *WebsocketService) LiveClientJoined(ctx context.Context, routeID uuid.UUID) error {
+	if err := s.storeSubscriptions(ctx, routeID); err != nil {
+		return err
+	}
 	label := s.routeLabel(ctx, routeID)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.countSubscription(routeID, label)
+	return nil
 }
 
-func (s *WebsocketService) LiveClientLeft(_ context.Context, routeID uuid.UUID) {
+func (s *WebsocketService) LiveClientLeft(routeID uuid.UUID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.countRouteClients(routeID)
 }
 
-// CheckRoute returns an error for a route that does not exist. A subscription to one fails the write for every route of this gateway.
+// CheckRoute returns an error for a route that does not exist. A refresh with one fails for every route of this gateway.
 func (s *WebsocketService) CheckRoute(ctx context.Context, routeID uuid.UUID) error {
 	_, err := s.repo.GetRouteShortName(ctx, routeID)
 	return err
 }
 
-// SubscribeLiveClient returns the first events for a client that is already in the room of the route, or none
-// if LiveDataAvailable sends them later.
-func (s *WebsocketService) SubscribeLiveClient(ctx context.Context, routeID uuid.UUID) ([]dtos.LiveEvent, error) {
-	if err := s.ensureSubscription(ctx, routeID); err != nil {
-		return nil, err
-	}
-
+// FirstLiveEvents returns the events for a client that is already in the room of the route, or none if
+// LiveDataAvailable sends them later.
+func (s *WebsocketService) FirstLiveEvents(ctx context.Context, routeID uuid.UUID) ([]dtos.LiveEvent, error) {
 	available, err := s.repo.IsLiveDataAvailable(ctx, routeID)
 	if err != nil {
 		return nil, fmt.Errorf("checking live data availability: %w", err)
@@ -180,18 +170,6 @@ func (s *WebsocketService) SubscribeLiveClient(ctx context.Context, routeID uuid
 		return nil, nil
 	}
 	return s.liveEvents(ctx, routeID)
-}
-
-// ensureSubscription does not ask if the client is the first one on the route, because two clients that join together
-// each see the other. It asks if the last write had the route, and refreshMu makes the second client wait for that write.
-func (s *WebsocketService) ensureSubscription(ctx context.Context, routeID uuid.UUID) error {
-	s.refreshMu.Lock()
-	defer s.refreshMu.Unlock()
-
-	if slices.Contains(s.storedRoutes, routeID) {
-		return nil
-	}
-	return s.storeSubscriptions(ctx)
 }
 
 // routeLabel falls back to the route ID when the short name cannot be read.
@@ -212,16 +190,7 @@ func (s *WebsocketService) routeLabel(ctx context.Context, routeID uuid.UUID) st
 }
 
 func (s *WebsocketService) sendIfAvailable(ctx context.Context, client WebsocketClient, routeID uuid.UUID) {
-	available, err := s.repo.IsLiveDataAvailable(ctx, routeID)
-	if err != nil {
-		slog.Error("Failed to check live data availability", "routeId", routeID, "error", err)
-		return
-	}
-	if !available {
-		return
-	}
-
-	events, err := s.liveEvents(ctx, routeID)
+	events, err := s.FirstLiveEvents(ctx, routeID)
 	if err != nil {
 		slog.Error("Failed to read live data", "routeId", routeID, "error", err)
 		return
@@ -350,21 +319,20 @@ func (s *WebsocketService) hasClients(routeID uuid.UUID) bool {
 }
 
 func (s *WebsocketService) refreshSubscriptions(ctx context.Context) error {
-	s.refreshMu.Lock()
-	defer s.refreshMu.Unlock()
-
-	return s.storeSubscriptions(ctx)
+	routeIDs := s.subscribedRoutes()
+	if err := s.storeSubscriptions(ctx, routeIDs...); err != nil {
+		return err
+	}
+	s.metrics.SubscribedRoutes.Set(float64(len(routeIDs)))
+	return nil
 }
 
-// storeSubscriptions needs refreshMu.
-func (s *WebsocketService) storeSubscriptions(ctx context.Context) error {
-	routeIDs := s.subscribedRoutes()
-	s.storedRoutes = nil
+// storeSubscriptions is safe to repeat, so each join calls it. Only Postgres knows if a route is new, because this
+// process does not see the clients of the other gateways.
+func (s *WebsocketService) storeSubscriptions(ctx context.Context, routeIDs ...uuid.UUID) error {
 	if err := s.repo.RefreshLiveDataSubscriptions(ctx, s.gatewayID, routeIDs); err != nil {
-		return fmt.Errorf("refreshing live data subscriptions of gateway %s: %w", s.gatewayID, err)
+		return fmt.Errorf("storing live data subscriptions of gateway %s: %w", s.gatewayID, err)
 	}
-	s.storedRoutes = routeIDs
-	s.metrics.SubscribedRoutes.Set(float64(len(routeIDs)))
 	return nil
 }
 
