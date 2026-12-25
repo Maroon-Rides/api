@@ -24,6 +24,8 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - run: go run ./internal/db/schema check
+
       - run: go run github.com/onsi/ginkgo/v2/ginkgo -p -r
 
   build:

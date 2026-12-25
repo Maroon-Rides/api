@@ -2,29 +2,39 @@ package model
 
 import (
 	"github.com/google/uuid"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 
 	"github.com/MaroonRides/api/internal/db/sync"
 )
 
 type Direction struct {
-	bun.BaseModel `bun:"table:direction"`
 	sync.Syncable
 
-	ID       uuid.UUID `bun:"id,type:uuid,pk,default:uuidv7()"`
-	RouteID  uuid.UUID `bun:"routeId,type:uuid,notnull,unique:direction_route_destination_uq"`
-	SourceID string    `bun:"sourceId,notnull,unique" sync:"nosync"`
+	ID       uuid.UUID `ant:"default=uuidv7()"`
+	RouteID  uuid.UUID `ant:"column=routeId"`
+	SourceID string    `ant:"column=sourceId,unique" sync:"nosync"`
 
-	Destination string `bun:"destination,notnull,unique:direction_route_destination_uq"`
-	Sequence    int    `bun:"sequence,notnull"`
-	Path        string `bun:"path,notnull"` // Google Polyline encoded
+	Destination string
+	Sequence    int
+	Path        string // Google Polyline encoded
 
-	Route *Route `bun:"rel:belongs-to,join:routeId=id,on_delete:CASCADE"`
+	Route *Route
+}
+
+var Directions = ant.Fields[Direction]()
+
+func (Direction) Configure(b *ant.ModelBuilder[Direction]) {
+	b.Table("direction")
+	b.Index(&Directions.RouteID).And(&Directions.Destination).Unique().Name("direction_route_destination_uq")
+	b.BelongsTo(&Directions.Route).OnDelete(ant.Cascade).NoIndex()
 }
 
 type DirectionAudit struct {
-	bun.BaseModel `bun:"table:direction_audit"`
 	sync.Tombstone
 
-	DirectionID uuid.UUID `bun:"directionId,type:uuid,notnull"`
+	DirectionID uuid.UUID `ant:"column=directionId"`
 }
+
+var DirectionAudits = ant.Fields[DirectionAudit]()
+
+func (DirectionAudit) Configure(b *ant.ModelBuilder[DirectionAudit]) { b.Table("direction_audit") }

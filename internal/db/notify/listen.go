@@ -2,20 +2,20 @@ package notify
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/uptrace/bun"
 )
 
 // Handlers maps a channel to the function that receives its payloads.
 type Handlers map[string]func(ctx context.Context, payload string) error
 
 // Listen holds one connection listening on every channel in handlers until ctx ends or the connection fails.
-func Listen(ctx context.Context, db *bun.DB, handlers Handlers) error {
+func Listen(ctx context.Context, db *sql.DB, handlers Handlers) error {
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("acquire connection: %w", err)

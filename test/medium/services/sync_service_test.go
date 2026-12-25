@@ -15,7 +15,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	dto "github.com/prometheus/client_model/go"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 
 	"github.com/MaroonRides/api/apps/gateway/dtos"
 	"github.com/MaroonRides/api/apps/gateway/metrics"
@@ -43,10 +43,10 @@ type syncClient struct {
 	registry *prometheus.Registry
 }
 
-func newSyncClient(bundb *bun.DB) *syncClient {
+func newSyncClient(database *model.DB) *syncClient {
 	registry := prometheus.NewRegistry()
 	return &syncClient{
-		svc:      services.NewSyncService(repositories.NewSyncRepository(bundb), metrics.NewSyncMetrics(registry)),
+		svc:      services.NewSyncService(repositories.NewSyncRepository(database), metrics.NewSyncMetrics(registry)),
 		acks:     map[dtos.SyncEntityType]string{},
 		registry: registry,
 	}
@@ -90,12 +90,12 @@ func (c *syncClient) storedAcks() []string {
 }
 
 // completeAck stands in for the ack of a sync that just finished.
-func completeAck(bundb *bun.DB) string {
-	return services.FormatAck(entities.SyncCompleteV1, test.UUIDv7Ago(bundb, 0))
+func completeAck(database *model.DB) string {
+	return services.FormatAck(entities.SyncCompleteV1, test.UUIDv7Ago(database, 0))
 }
 
-func setResetBefore(bundb *bun.DB, id uuid.UUID) {
-	test.Exec(bundb, `INSERT INTO "sync_metadata" ("key", "value") VALUES (?, ?)
+func setResetBefore(database *model.DB, id uuid.UUID) {
+	test.Exec(database, `INSERT INTO "sync_metadata" ("key", "value") VALUES (?, ?)
 		ON CONFLICT ("key") DO UPDATE SET "value" = EXCLUDED."value"`, model.SyncMetadataKeys.ResetBefore, id)
 }
 
@@ -113,19 +113,19 @@ func types(lines []dtos.SyncStreamLine) []dtos.SyncEntityType {
 }
 
 var _ = Describe("SyncService", Label("medium", "service"), func() {
-	var bundb *bun.DB
+	var database *model.DB
 	var client *syncClient
 
 	BeforeEach(func() {
-		bundb = test.Configure()
-		client = newSyncClient(bundb)
+		database = test.Configure()
+		client = newSyncClient(database)
 	})
 
 	Describe("a first sync", func() {
 		var network test.Network
 
 		BeforeEach(func() {
-			network = test.CreateNetwork(bundb, "01")
+			network = test.CreateNetwork(database, "01")
 		})
 
 		It("sends every requested table, parents first, then completes", func() {
@@ -188,8 +188,8 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		var network test.Network
 
 		BeforeEach(func() {
-			network = test.CreateNetwork(bundb, "01")
-			test.Exec(bundb, `UPDATE "route" SET "isLoop" = FALSE WHERE "id" = ?`, network.Route.ID)
+			network = test.CreateNetwork(database, "01")
+			test.Exec(database, `UPDATE "route" SET "isLoop" = FALSE WHERE "id" = ?`, network.Route.ID)
 		})
 
 		It("sends whether the route loops", func() {
@@ -212,7 +212,7 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		var first test.Network
 
 		BeforeEach(func() {
-			first = test.CreateNetwork(bundb, "01")
+			first = test.CreateNetwork(database, "01")
 			client.sync(allTypes...)
 		})
 
@@ -221,8 +221,8 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		})
 
 		It("sends only changed and new rows", func() {
-			test.Exec(bundb, `UPDATE "route" SET "longName" = 'Renamed' WHERE "id" = ?`, first.Route.ID)
-			second := test.CreateNetwork(bundb, "02")
+			test.Exec(database, `UPDATE "route" SET "longName" = 'Renamed' WHERE "id" = ?`, first.Route.ID)
+			second := test.CreateNetwork(database, "02")
 
 			lines := client.sync(allTypes...)
 
@@ -235,14 +235,14 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		})
 
 		It("does not resend a row when only a server-only column changed", func() {
-			test.Exec(bundb, `UPDATE "route" SET "sourceId" = 'moved' WHERE "id" = ?`, first.Route.ID)
+			test.Exec(database, `UPDATE "route" SET "sourceId" = 'moved' WHERE "id" = ?`, first.Route.ID)
 
 			Expect(types(client.sync(allTypes...))).To(Equal([]dtos.SyncEntityType{entities.SyncCompleteV1}))
 		})
 
 		It("sends deletes before upserts, including cascades", func() {
-			test.Exec(bundb, `DELETE FROM "route" WHERE "id" = ?`, first.Route.ID)
-			kept := test.CreateNetwork(bundb, "02")
+			test.Exec(database, `DELETE FROM "route" WHERE "id" = ?`, first.Route.ID)
+			kept := test.CreateNetwork(database, "02")
 
 			lines := client.sync(requests.RoutesV1, requests.DirectionsV1, requests.TimetablesV1)
 
@@ -259,7 +259,7 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		})
 
 		It("does not resend a delete once acked", func() {
-			test.Exec(bundb, `DELETE FROM "route" WHERE "id" = ?`, first.Route.ID)
+			test.Exec(database, `DELETE FROM "route" WHERE "id" = ?`, first.Route.ID)
 			client.sync(allTypes...)
 
 			Expect(types(client.sync(allTypes...))).To(Equal([]dtos.SyncEntityType{entities.SyncCompleteV1}))
@@ -270,9 +270,9 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		var deleted, kept test.Network
 
 		BeforeEach(func() {
-			deleted = test.CreateNetwork(bundb, "01")
-			test.Exec(bundb, `DELETE FROM "route" WHERE "id" = ?`, deleted.Route.ID)
-			kept = test.CreateNetwork(bundb, "02")
+			deleted = test.CreateNetwork(database, "01")
+			test.Exec(database, `DELETE FROM "route" WHERE "id" = ?`, deleted.Route.ID)
+			kept = test.CreateNetwork(database, "02")
 		})
 
 		It("are sent to a client with no acks only as the newest, which starts its delete ack", func() {
@@ -284,7 +284,7 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 
 		It("older than the upsert ack are not sent to a client with no delete ack", func() {
 			client.sync(requests.RoutesV1)
-			test.Exec(bundb, `DELETE FROM "route" WHERE "id" = ?`, kept.Route.ID)
+			test.Exec(database, `DELETE FROM "route" WHERE "id" = ?`, kept.Route.ID)
 
 			lines := client.sync(requests.RoutesV1)
 
@@ -293,8 +293,8 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		})
 
 		It("newer than every upserted row are not sent again after a full sync", func() {
-			pruned := test.CreateNetwork(bundb, "03")
-			test.Exec(bundb, `DELETE FROM "route" WHERE "id" = ?`, pruned.Route.ID)
+			pruned := test.CreateNetwork(database, "03")
+			test.Exec(database, `DELETE FROM "route" WHERE "id" = ?`, pruned.Route.ID)
 			client.sync(allTypes...)
 
 			Expect(types(client.sync(allTypes...))).To(Equal([]dtos.SyncEntityType{entities.SyncCompleteV1}))
@@ -305,28 +305,28 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		var network test.Network
 
 		BeforeEach(func() {
-			network = test.CreateNetwork(bundb, "01")
+			network = test.CreateNetwork(database, "01")
 		})
 
 		It("only move the entity type they name", func() {
 			lines := client.stream(dtos.SyncRequest{
 				Protocol: dtos.SyncProtocolVersions.V1,
 				Types:    []dtos.SyncRequestType{requests.RoutesV1, requests.StopsV1},
-				Acks:     []string{services.FormatAck(entities.StopV1, network.Stop.UpdateID), completeAck(bundb)},
+				Acks:     []string{services.FormatAck(entities.StopV1, network.Stop.UpdateID), completeAck(database)},
 			})
 
 			Expect(types(lines)).To(Equal([]dtos.SyncEntityType{entities.RouteV1, entities.SyncCompleteV1}))
 		})
 
 		It("use the newest when a type is acked twice", func() {
-			older := test.UUIDv7Ago(bundb, time.Hour)
+			older := test.UUIDv7Ago(database, time.Hour)
 			lines := client.stream(dtos.SyncRequest{
 				Protocol: dtos.SyncProtocolVersions.V1,
 				Types:    []dtos.SyncRequestType{requests.RoutesV1},
 				Acks: []string{
 					services.FormatAck(entities.RouteV1, network.Route.UpdateID),
 					services.FormatAck(entities.RouteV1, older),
-					completeAck(bundb),
+					completeAck(database),
 				},
 			})
 
@@ -338,25 +338,24 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		const rename = `UPDATE "stop" SET "name" = 'renamed' WHERE "id" = ?`
 
 		var slow, fast model.Stop
-		var tx bun.Tx
+		var tx *model.DB
 
 		BeforeEach(func() {
-			slow = test.CreateNetwork(bundb, "01").Stop
-			fast = test.CreateNetwork(bundb, "02").Stop
+			slow = test.CreateNetwork(database, "01").Stop
+			fast = test.CreateNetwork(database, "02").Stop
 			client.sync(requests.StopsV1)
 
 			var err error
-			tx, err = bundb.BeginTx(context.Background(), nil)
+			tx, err = ant.Begin(context.Background(), database)
 			Expect(err).NotTo(HaveOccurred())
 			DeferCleanup(func() { _ = tx.Rollback() })
 		})
 
 		DescribeTable("is still sent",
 			func(write string, entity dtos.SyncEntityType) {
-				_, err := tx.Exec(write, slow.ID)
-				Expect(err).NotTo(HaveOccurred())
+				test.Exec(tx, write, slow.ID)
 				waitPastNowIDLag()
-				test.Exec(bundb, rename, fast.ID)
+				test.Exec(database, rename, fast.ID)
 				Expect(types(client.sync(requests.StopsV1))).To(Equal([]dtos.SyncEntityType{entities.StopV1, entities.SyncCompleteV1}))
 				Expect(tx.Commit()).To(Succeed())
 
@@ -369,13 +368,12 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 
 		It("does not move an ack back when the transaction is older than the ack", func() {
 			waitPastNowIDLag()
-			test.Exec(bundb, rename, fast.ID)
+			test.Exec(database, rename, fast.ID)
 			client.sync(requests.StopsV1)
 			held := client.acks[entities.StopV1]
 
-			_, err := tx.Exec(rename, slow.ID)
-			Expect(err).NotTo(HaveOccurred())
-			test.Exec(bundb, `UPDATE "stop" SET "name" = 'again' WHERE "id" = ?`, fast.ID)
+			test.Exec(tx, rename, slow.ID)
+			test.Exec(database, `UPDATE "stop" SET "name" = 'again' WHERE "id" = ?`, fast.ID)
 			client.sync(requests.StopsV1)
 
 			Expect(client.acks[entities.StopV1]).To(Equal(held))
@@ -384,11 +382,11 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 
 	Describe("reset", func() {
 		BeforeEach(func() {
-			test.CreateNetwork(bundb, "01")
+			test.CreateNetwork(database, "01")
 		})
 
 		It("tells a client whose last complete sync is too old to start over", func() {
-			stale := test.UUIDv7Ago(bundb, sync.ResetAfter+time.Hour)
+			stale := test.UUIDv7Ago(database, sync.ResetAfter+time.Hour)
 
 			lines := client.stream(dtos.SyncRequest{
 				Protocol: dtos.SyncProtocolVersions.V1,
@@ -401,7 +399,7 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		})
 
 		It("tells a client holding acks but no complete ack to start over", func() {
-			network := test.CreateNetwork(bundb, "02")
+			network := test.CreateNetwork(database, "02")
 
 			lines := client.stream(dtos.SyncRequest{
 				Protocol: dtos.SyncProtocolVersions.V1,
@@ -418,19 +416,19 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 			})
 
 			It("tells a client whose last complete sync is older to start over", func() {
-				setResetBefore(bundb, test.UUIDv7Ago(bundb, -time.Minute))
+				setResetBefore(database, test.UUIDv7Ago(database, -time.Minute))
 
 				Expect(types(client.sync(allTypes...))).To(Equal([]dtos.SyncEntityType{entities.SyncResetV1}))
 			})
 
 			It("lets a client that completed a sync after it continue", func() {
-				setResetBefore(bundb, test.UUIDv7Ago(bundb, time.Hour))
+				setResetBefore(database, test.UUIDv7Ago(database, time.Hour))
 
 				Expect(types(client.sync(allTypes...))).To(Equal([]dtos.SyncEntityType{entities.SyncCompleteV1}))
 			})
 
 			It("resets a client once, even though its row acks stay older than the floor", func() {
-				setResetBefore(bundb, test.UUIDv7Ago(bundb, 0))
+				setResetBefore(database, test.UUIDv7Ago(database, 0))
 				Expect(types(client.sync(allTypes...))).To(Equal([]dtos.SyncEntityType{entities.SyncResetV1}))
 
 				client.acks = map[dtos.SyncEntityType]string{}
@@ -439,23 +437,23 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 				_, routeID, err := services.ParseAck(routeAck)
 				Expect(err).NotTo(HaveOccurred())
 
-				var floor model.SyncMetadata
-				Expect(bundb.NewSelect().Model(&floor).Where(`"key" = ?`, model.SyncMetadataKeys.ResetBefore).Scan(context.Background())).To(Succeed())
+				floor, err := database.SyncMetadata.Find(context.Background(), model.SyncMetadataKeys.ResetBefore)
+				Expect(err).NotTo(HaveOccurred())
 				Expect(bytes.Compare(routeID[:], floor.Value[:])).To(Equal(-1), "the route ack should predate the floor")
 
 				Expect(types(client.sync(allTypes...))).To(Equal([]dtos.SyncEntityType{entities.SyncCompleteV1}))
 			})
 
 			It("does not reset a client that holds no acks", func() {
-				setResetBefore(bundb, test.UUIDv7Ago(bundb, 0))
-				fresh := newSyncClient(bundb)
+				setResetBefore(database, test.UUIDv7Ago(database, 0))
+				fresh := newSyncClient(database)
 
 				Expect(types(fresh.sync(requests.RoutesV1))).To(Equal([]dtos.SyncEntityType{entities.RouteV1, entities.SyncCompleteV1}))
 			})
 		})
 
 		It("lets a client inside the window continue", func() {
-			recent := test.UUIDv7Ago(bundb, sync.ResetAfter-time.Hour)
+			recent := test.UUIDv7Ago(database, sync.ResetAfter-time.Hour)
 
 			lines := client.stream(dtos.SyncRequest{
 				Protocol: dtos.SyncProtocolVersions.V1,
@@ -477,7 +475,7 @@ var _ = Describe("SyncService", Label("medium", "service"), func() {
 		}
 
 		BeforeEach(func() {
-			test.CreateNetwork(bundb, "01")
+			test.CreateNetwork(database, "01")
 		})
 
 		It("counts a first sync as full and a later one as incremental", func() {
@@ -505,7 +503,7 @@ gateway_syncs_total{kind="incremental"} 1
 			client.stream(dtos.SyncRequest{
 				Protocol: dtos.SyncProtocolVersions.V1,
 				Types:    allTypes,
-				Acks:     []string{services.FormatAck(entities.SyncCompleteV1, test.UUIDv7Ago(bundb, sync.ResetAfter+time.Hour))},
+				Acks:     []string{services.FormatAck(entities.SyncCompleteV1, test.UUIDv7Ago(database, sync.ResetAfter+time.Hour))},
 			})
 
 			Expect(testutil.GatherAndCompare(client.registry, strings.NewReader(`
@@ -519,7 +517,7 @@ gateway_syncs_total{kind="reset"} 1
 
 	When("a new version of a resource ships", func() {
 		It("backfills every row for a client that only holds V1 acks", func() {
-			network := test.CreateNetwork(bundb, "01")
+			network := test.CreateNetwork(database, "01")
 			client.sync(requests.RoutesV1)
 
 			lines := client.stream(dtos.SyncRequest{Protocol: dtos.SyncProtocolVersions.V1, Types: []dtos.SyncRequestType{requests.RoutesV2}, Acks: client.storedAcks()})
@@ -529,10 +527,10 @@ gateway_syncs_total{kind="reset"} 1
 		})
 
 		It("ignores V1 delete acks and sends only the newest tombstone", func() {
-			deleted := test.CreateNetwork(bundb, "01")
-			kept := test.CreateNetwork(bundb, "02")
+			deleted := test.CreateNetwork(database, "01")
+			kept := test.CreateNetwork(database, "02")
 			client.sync(requests.RoutesV1)
-			test.Exec(bundb, `DELETE FROM "route" WHERE "id" = ?`, deleted.Route.ID)
+			test.Exec(database, `DELETE FROM "route" WHERE "id" = ?`, deleted.Route.ID)
 			client.sync(requests.RoutesV1)
 			Expect(client.acks).To(HaveKey(entities.RouteDeleteV1))
 
@@ -555,8 +553,8 @@ gateway_syncs_total{kind="reset"} 1
 		})
 
 		It("sends every route's rows to a client that requests it", func() {
-			a := test.CreateNetwork(bundb, "01")
-			b := test.CreateNetwork(bundb, "02")
+			a := test.CreateNetwork(database, "01")
+			b := test.CreateNetwork(database, "02")
 
 			lines := client.stream(dtos.SyncRequest{Protocol: dtos.SyncProtocolVersions.V1, Types: []dtos.SyncRequestType{allTimetablesV1}})
 
@@ -570,9 +568,9 @@ gateway_syncs_total{kind="reset"} 1
 		var svc *services.SyncService
 
 		BeforeEach(func() {
-			test.CreateNetwork(bundb, "01")
-			test.CreateNetwork(bundb, "02")
-			svc = services.NewSyncService(repositories.NewSyncRepository(bundb), metrics.NewSyncMetrics(prometheus.NewRegistry()))
+			test.CreateNetwork(database, "01")
+			test.CreateNetwork(database, "02")
+			svc = services.NewSyncService(repositories.NewSyncRepository(database), metrics.NewSyncMetrics(prometheus.NewRegistry()))
 			waitPastNowIDLag()
 		})
 

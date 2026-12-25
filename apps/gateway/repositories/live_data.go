@@ -2,77 +2,65 @@ package repositories
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/samber/lo"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 
 	"github.com/MaroonRides/api/internal/db/model"
 )
 
 type LiveDataRepository struct {
-	db *bun.DB
+	db *model.DB
 }
 
-func NewLiveDataRepository(db *bun.DB) *LiveDataRepository {
+func NewLiveDataRepository(db *model.DB) *LiveDataRepository {
 	return &LiveDataRepository{db: db}
 }
 
 // RefreshLiveDataSubscriptions adds or refreshes clientID's subscription to each route.
 // A route left out keeps its row until it goes stale.
 func (r *LiveDataRepository) RefreshLiveDataSubscriptions(ctx context.Context, clientID uuid.UUID, routeIDs []uuid.UUID) error {
-	if len(routeIDs) == 0 {
-		return nil
-	}
-
-	subscriptions := lo.Map(routeIDs, func(routeID uuid.UUID, _ int) model.LiveDataSubscription {
-		return model.LiveDataSubscription{RouteID: routeID, ClientID: clientID}
+	subscriptions := lo.Map(routeIDs, func(routeID uuid.UUID, _ int) *model.LiveDataSubscription {
+		return &model.LiveDataSubscription{RouteID: routeID, ClientID: clientID}
 	})
-	_, err := r.db.NewInsert().
-		Model(&subscriptions).
-		Column("routeId", "clientId").
-		On("CONFLICT (?, ?) DO UPDATE", bun.Ident("routeId"), bun.Ident("clientId")).
-		Set("? = NOW()", bun.Ident("lastUpdatedAt")).
-		Exec(ctx)
+	_, err := r.db.LiveDataSubscriptions.InsertMany(ctx, subscriptions, ant.WithConflict(
+		ant.OnConflict(&model.LiveDataSubscriptions.RouteID).And(ant.F(&model.LiveDataSubscriptions.ClientID)).
+			Set(ant.SetExpr(&model.LiveDataSubscriptions.LastUpdatedAt, ant.SQL[time.Time]("NOW()"))),
+	))
 	return err
 }
 
 func (r *LiveDataRepository) IsLiveDataAvailable(ctx context.Context, routeID uuid.UUID) (bool, error) {
-	var route model.Route
-	err := r.db.NewSelect().
-		Model(&route).
-		Column("departuresSyncedAt").
-		Where("? = ?", bun.Ident("id"), routeID).
-		Scan(ctx)
-	return route.HasFreshDepartures(), err
+	route, err := r.db.Routes.Column(&model.Routes.DeparturesSyncedAt).Find(ctx, routeID)
+	if err != nil {
+		return false, err
+	}
+	return route.HasFreshDepartures(), nil
 }
 
 func (r *LiveDataRepository) GetRouteShortName(ctx context.Context, routeID uuid.UUID) (string, error) {
-	var shortName string
-	err := r.db.NewSelect().
-		Model((*model.Route)(nil)).
-		Column("shortName").
-		Where("? = ?", bun.Ident("id"), routeID).
-		Scan(ctx, &shortName)
-	return shortName, err
+	route, err := r.db.Routes.Column(&model.Routes.ShortName).Find(ctx, routeID)
+	if err != nil {
+		return "", err
+	}
+	return route.ShortName, nil
 }
 
 func (r *LiveDataRepository) GetRouteVehicles(ctx context.Context, routeID uuid.UUID) ([]model.Vehicle, error) {
-	vehicles := []model.Vehicle{}
-	err := r.db.NewSelect().
-		Model(&vehicles).
-		Where("? = ?", bun.Ident("routeId"), routeID).
-		OrderExpr("? ASC", bun.Ident("name")).
-		Scan(ctx)
-	return vehicles, err
+	vehicles, err := r.db.Vehicles.
+		Where(ant.Eq(&model.Vehicles.RouteID, routeID)).
+		OrderBy(&model.Vehicles.Name).
+		All(ctx)
+	return lo.FromSlicePtr(vehicles), err
 }
 
 func (r *LiveDataRepository) GetRouteDepartures(ctx context.Context, routeID uuid.UUID) ([]model.Departure, error) {
-	departures := []model.Departure{}
-	err := r.db.NewSelect().
-		Model(&departures).
-		Where("? = ?", bun.Ident("routeId"), routeID).
-		OrderExpr("? ASC, ? ASC", bun.Ident("stopId"), bun.Ident("scheduledAt")).
-		Scan(ctx)
-	return departures, err
+	departures, err := r.db.Departures.
+		Where(ant.Eq(&model.Departures.RouteID, routeID)).
+		OrderBy(&model.Departures.StopID).
+		ThenBy(&model.Departures.ScheduledAt).
+		All(ctx)
+	return lo.FromSlicePtr(departures), err
 }

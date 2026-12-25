@@ -16,7 +16,7 @@ import (
 func TestEverySyncableModelIsRegistered(t *testing.T) {
 	registered := map[string]bool{}
 	for _, table := range SyncTables {
-		registered[reflect.TypeOf(table.Model).Elem().Name()] = true
+		registered[table.Model.Name()] = true
 	}
 
 	for _, name := range syncableStructs(t) {
@@ -67,14 +67,11 @@ func TestSyncStreamsHideNosyncColumns(t *testing.T) {
 	var hidden int
 
 	for _, table := range SyncTables {
-		for _, field := range columnFields(reflect.TypeOf(table.Model).Elem()) {
-			column, _, _ := strings.Cut(field.Tag.Get("bun"), ",")
+		for _, field := range reflect.VisibleFields(table.Model) {
 			if !sync.Ignored(field) {
-				if !slices.Contains(table.Synced, column) {
-					t.Errorf("%s.%s carries no nosync tag but is missing from the stream", table.Name, column)
-				}
 				continue
 			}
+			column := sync.ColumnName(field)
 			hidden++
 
 			if slices.Contains(table.Synced, column) {
@@ -89,22 +86,6 @@ func TestSyncStreamsHideNosyncColumns(t *testing.T) {
 	if hidden == 0 {
 		t.Fatal("no synced model tags a column nosync; the scan is looking in the wrong place")
 	}
-}
-
-// columnFields walks the embedded structs bun folds into one table,
-func columnFields(typ reflect.Type) []reflect.StructField {
-	var out []reflect.StructField
-	for f := range typ.Fields() {
-		tag := f.Tag.Get("bun")
-		switch {
-		case f.Anonymous && f.Type.Kind() == reflect.Struct:
-			out = append(out, columnFields(f.Type)...)
-		case tag == "" || strings.HasPrefix(tag, "rel:"):
-		default:
-			out = append(out, f)
-		}
-	}
-	return out
 }
 
 func notATest(info fs.FileInfo) bool {

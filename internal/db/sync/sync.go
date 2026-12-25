@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/samber/lo"
-	"github.com/uptrace/bun/dialect/pgdialect"
-	"github.com/uptrace/bun/schema"
+	"github.com/skudra-go/ant"
+	"github.com/skudra-go/ant/dialect/postgres"
+	"github.com/skudra-go/ant/schema"
 )
 
 // A column tagged sync:"nosync" stays off the stream. Every other column on a
@@ -20,15 +22,36 @@ const (
 	NoSync = "nosync"
 )
 
+// Varchar gives strings the column type that the tables have, where ant defaults to text.
+var Varchar = ant.WithConvention(func(m *ant.ModelConvention) {
+	for _, field := range m.Fields() {
+		if field.Type.Kind() == reflect.String {
+			field.SetType("character varying")
+		}
+	}
+})
+
 type Syncable struct {
-	UpdatedAt time.Time `bun:"updatedAt,notnull,default:clock_timestamp()" sync:"nosync"`
-	UpdateID  uuid.UUID `bun:"updateId,type:uuid,notnull,default:uuidv7()" sync:"nosync"`
+	UpdatedAt time.Time `ant:"column=updatedAt,default=clock_timestamp()" sync:"nosync"`
+	UpdateID  uuid.UUID `ant:"column=updateId,default=uuidv7()" sync:"nosync"`
+}
+
+var syncables = ant.Fields[Syncable]()
+
+// Configure runs for every model that embeds Syncable. The bump trigger keeps updatedAt, so ant must not.
+func (Syncable) Configure(b *ant.ModelBuilder[Syncable]) {
+	b.NoTimestamps()
+	b.Index(&syncables.UpdateID)
 }
 
 type Tombstone struct {
-	ID        uuid.UUID `bun:"id,type:uuid,pk,default:uuidv7()"`
-	DeletedAt time.Time `bun:"deletedAt,notnull,default:clock_timestamp()"`
+	ID        uuid.UUID `ant:"default=uuidv7()"`
+	DeletedAt time.Time `ant:"column=deletedAt,default=clock_timestamp()"`
 }
+
+var tombstones = ant.Fields[Tombstone]()
+
+func (Tombstone) Configure(b *ant.ModelBuilder[Tombstone]) { b.Index(&tombstones.DeletedAt) }
 
 // Row is a synced row or tombstone, positioned in its stream by SyncID.
 type Row interface {
@@ -38,48 +61,46 @@ type Row interface {
 func (s Syncable) SyncID() uuid.UUID  { return s.UpdateID }
 func (t Tombstone) SyncID() uuid.UUID { return t.ID }
 
-const (
-	UpsertColumn = "updateId"
-	DeleteColumn = "id"
-)
+func (s *Syncable) syncColumn() *uuid.UUID  { return &s.UpdateID }
+func (t *Tombstone) syncColumn() *uuid.UUID { return &t.ID }
 
-type Table struct {
-	Name       string
-	Key        string
-	Audit      string
-	AuditKey   string
-	Synced     []string
-	Model      any
-	AuditModel any
+// Column names the column that SyncID reads.
+func Column[M Row]() *uuid.UUID {
+	return any(ant.Fields[M]()).(interface{ syncColumn() *uuid.UUID }).syncColumn()
 }
 
-var (
-	tables = schema.NewTables(pgdialect.New())
-	ident  = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
-)
+type Table struct {
+	Name     string
+	Key      string
+	Audit    string
+	AuditKey string
+	Synced   []string
+	Model    reflect.Type
+}
 
-func For[M, A any](auditKey string) Table {
-	model, audit := new(M), new(A)
-	mt, at := describe(model), describe(audit)
+var ident = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
+
+// For takes the probes of the models so that Go initializes them before their Configure methods read them.
+func For[M, A any](_ *M, _ *A, auditKey string) Table {
+	mt, at := describe[M](), describe[A]()
 
 	requireEmbed[M](reflect.TypeFor[Syncable]())
 	requireEmbed[A](reflect.TypeFor[Tombstone]())
 
-	if len(mt.PKs) != 1 {
-		panic(fmt.Sprintf("sync: %s needs exactly one primary key column, has %d", mt.Name, len(mt.PKs)))
+	if mt.PrimaryKey == nil || len(mt.PrimaryKey.Columns) != 1 {
+		panic(fmt.Sprintf("sync: %s needs exactly one primary key column", mt.Name))
 	}
-	if _, ok := at.FieldMap[auditKey]; !ok {
+	if at.Column(auditKey) == nil {
 		panic(fmt.Sprintf("sync: %s has no column %q", at.Name, auditKey))
 	}
 
 	t := Table{
-		Name:       mt.Name,
-		Key:        mt.PKs[0].Name,
-		Audit:      at.Name,
-		AuditKey:   auditKey,
-		Synced:     syncedColumns(mt),
-		Model:      model,
-		AuditModel: audit,
+		Name:     mt.Name,
+		Key:      mt.PrimaryKey.Columns[0],
+		Audit:    at.Name,
+		AuditKey: auditKey,
+		Synced:   syncedColumns(mt, reflect.TypeFor[M]()),
+		Model:    reflect.TypeFor[M](),
 	}
 	if len(t.Synced) == 0 {
 		panic(fmt.Sprintf("sync: %s tags every column %q, leaving nothing to sync", mt.Name, NoSync))
@@ -92,14 +113,35 @@ func For[M, A any](auditKey string) Table {
 	return t
 }
 
-func Models(ts []Table) []any {
-	return lo.FlatMap(ts, func(t Table, _ int) []any { return []any{t.Model, t.AuditModel} })
+// TableOf finds the table of M in the struct of tables that db points to.
+func TableOf[M any](db ant.Handle) *ant.Table[M] {
+	for _, field := range reflect.ValueOf(db).Elem().Fields() {
+		if table, ok := field.Addr().Interface().(*ant.Table[M]); ok {
+			return table
+		}
+	}
+	panic(fmt.Sprintf("sync: %T has no table of %s", db, reflect.TypeFor[M]()))
 }
 
-func syncedColumns(t *schema.Table) []string {
-	return lo.FilterMap(t.Fields, func(f *schema.Field, _ int) (string, bool) {
-		return f.Name, !Ignored(f.StructField)
+func syncedColumns(t *schema.Table, model reflect.Type) []string {
+	fields := lo.KeyBy(reflect.VisibleFields(model), ColumnName)
+	return lo.FilterMap(t.Columns, func(column *schema.Column, _ int) (string, bool) {
+		field, ok := fields[column.Name]
+		if !ok {
+			panic(fmt.Sprintf("sync: %s.%s matches no field of %s", t.Name, column.Name, model.Name()))
+		}
+		return column.Name, !Ignored(field)
 	})
+}
+
+// ColumnName is the column of a field, which has a tag if its name is more than one word.
+func ColumnName(f reflect.StructField) string {
+	for option := range strings.SplitSeq(f.Tag.Get("ant"), ",") {
+		if name, ok := strings.CutPrefix(option, "column="); ok {
+			return name
+		}
+	}
+	return strings.ToLower(f.Name)
 }
 
 func Ignored(f reflect.StructField) bool {
@@ -113,8 +155,19 @@ func Ignored(f reflect.StructField) bool {
 	}
 }
 
-func describe(model any) *schema.Table {
-	return tables.Get(reflect.TypeOf(model).Elem())
+func describe[M any]() *schema.Table {
+	s, err := ant.SchemaOf[struct {
+		ant.Context
+		Rows ant.Table[M]
+	}](postgres.Dialect, Varchar)
+	if err != nil {
+		panic(fmt.Sprintf("sync: %v", err))
+	}
+	namespace, name, err := ant.TableOf[M]()
+	if err != nil {
+		panic(fmt.Sprintf("sync: %v", err))
+	}
+	return s.Table(schema.Ref{Schema: namespace, Name: name})
 }
 
 func requireEmbed[T any](want reflect.Type) {

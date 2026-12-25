@@ -1,7 +1,7 @@
-// Package migrations carries the goose migration files atlas generates.
+// Package migrations has the files that `mise run db:diff` writes.
 package migrations
 
 import "embed"
 
-//go:embed *.sql
+//go:embed versions
 var FS embed.FS

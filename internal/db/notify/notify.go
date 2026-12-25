@@ -5,7 +5,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 
 	"github.com/MaroonRides/api/internal/db/model"
 )
@@ -65,11 +65,15 @@ CREATE TRIGGER live_data_available_notify
   EXECUTE FUNCTION live_data_available_notify();`, LiveDataAvailableChannel, model.DeparturesFreshFor.Seconds())
 
 // Postgres folds identical notifications within a transaction, so a sync that
-// touches every row of a route still notifies that route once.
+// touches every row of a route still notifies that route once. A sync also writes
+// rows that did not change, and those stay quiet.
 const routeRowsChangedFunctionDDL = `
 CREATE OR REPLACE FUNCTION route_rows_changed_notify() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
+  IF TG_OP = 'UPDATE' AND NEW IS NOT DISTINCT FROM OLD THEN
+    RETURN NULL;
+  END IF;
   IF TG_OP IN ('UPDATE', 'DELETE') THEN
     PERFORM pg_notify(TG_ARGV[0], OLD."routeId"::text);
   END IF;
@@ -88,22 +92,22 @@ CREATE TRIGGER route_rows_changed_notify
   FOR EACH ROW EXECUTE FUNCTION route_rows_changed_notify('%[2]s');`, table, channel)
 }
 
-func Reconcile(ctx context.Context, db *bun.DB) error {
-	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(?)", reconcileLock); err != nil {
+func Reconcile(ctx context.Context, db *model.DB) error {
+	return db.Tx(ctx, func(tx *model.DB) error {
+		if _, err := ant.Raw[any](tx, "SELECT pg_advisory_xact_lock(?)", reconcileLock).Exec(ctx); err != nil {
 			return fmt.Errorf("take reconcile lock: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, liveDataSubscriptionsDDL); err != nil {
+		if _, err := ant.Raw[any](tx, liveDataSubscriptionsDDL).Exec(ctx); err != nil {
 			return fmt.Errorf("reconcile live_data_subscriptions notify trigger: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, liveDataAvailableDDL); err != nil {
+		if _, err := ant.Raw[any](tx, liveDataAvailableDDL).Exec(ctx); err != nil {
 			return fmt.Errorf("reconcile live_data_available notify trigger: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, routeRowsChangedFunctionDDL); err != nil {
+		if _, err := ant.Raw[any](tx, routeRowsChangedFunctionDDL).Exec(ctx); err != nil {
 			return fmt.Errorf("reconcile route rows changed function: %w", err)
 		}
 		for table, channel := range routeRowsChangedTables {
-			if _, err := tx.ExecContext(ctx, routeRowsChangedTriggerDDL(table, channel)); err != nil {
+			if _, err := ant.Raw[any](tx, routeRowsChangedTriggerDDL(table, channel)).Exec(ctx); err != nil {
 				return fmt.Errorf("reconcile %s notify trigger: %w", table, err)
 			}
 		}

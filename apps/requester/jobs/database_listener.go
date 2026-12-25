@@ -6,25 +6,25 @@ import (
 
 	"github.com/bwees/gusset"
 	"github.com/google/uuid"
-	"github.com/uptrace/bun"
 
 	"github.com/MaroonRides/api/apps/requester/services"
+	"github.com/MaroonRides/api/internal/db/model"
 	"github.com/MaroonRides/api/internal/db/notify"
 )
 
 type DatabaseListener struct {
-	db       *bun.DB
+	db       *model.DB
 	liveData *services.LiveDataService
 }
 
-func NewDatabaseListener(db *bun.DB, liveData *services.LiveDataService) *DatabaseListener {
+func NewDatabaseListener(db *model.DB, liveData *services.LiveDataService) *DatabaseListener {
 	return &DatabaseListener{db: db, liveData: liveData}
 }
 
 func (l *DatabaseListener) RegisterHandlers(h *gusset.Handlers) { h.Run(l.listen) }
 
 func (l *DatabaseListener) listen(ctx context.Context) error {
-	return notify.Listen(ctx, l.db, notify.Handlers{
+	return notify.Listen(ctx, l.db.DB(), notify.Handlers{
 		notify.LiveDataSubscriptionsChannel: l.subscriptionAdded,
 	})
 }

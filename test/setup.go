@@ -4,14 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"sync/atomic"
 
 	"github.com/onsi/ginkgo/v2"
-	"github.com/pressly/goose/v3"
-	"github.com/uptrace/bun"
 
 	"github.com/MaroonRides/api/internal/db"
+	"github.com/MaroonRides/api/internal/db/model"
 	"github.com/MaroonRides/api/test/containers"
 )
 
@@ -44,14 +42,12 @@ func StartBackends() []byte {
 }
 
 func migrateTemplate(dsn string) {
-	goose.SetLogger(log.New(ginkgo.GinkgoWriter, "", log.LstdFlags))
-
 	template, err := db.Open(dsn)
 	if err != nil {
 		panic(err)
 	}
 	defer template.Close()
-	if err := db.Migrate(context.Background(), template); err != nil {
+	if err := db.Migrate(context.Background(), template, dsn); err != nil {
 		panic(err)
 	}
 }
@@ -77,11 +73,11 @@ func CreateDatabase() string {
 }
 
 // Configure opens the calling spec's own database.
-func Configure() *bun.DB {
-	bundb, err := db.Open(CreateDatabase())
+func Configure() *model.DB {
+	database, err := db.Open(CreateDatabase())
 	if err != nil {
 		panic(err)
 	}
-	ginkgo.DeferCleanup(func() { _ = bundb.Close() })
-	return bundb
+	ginkgo.DeferCleanup(func() { _ = database.Close() })
+	return database
 }

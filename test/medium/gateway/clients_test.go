@@ -11,7 +11,7 @@ import (
 	"github.com/gorilla/websocket"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 
 	"github.com/MaroonRides/api/apps/gateway/dtos"
 	"github.com/MaroonRides/api/internal/db/model"
@@ -61,8 +61,8 @@ var _ = Describe("released apps", Label("medium", "controller"), func() {
 	)
 
 	It("get live data for the route they subscribe to", func() {
-		bundb := app.Get[*bun.DB]()
-		network := test.CreateNetwork(bundb, "01")
+		database := app.Get[*model.DB]()
+		network := test.CreateNetwork(database, "01")
 		conn := dial(app, nil)
 
 		Expect(conn.WriteJSON(dtos.WebsocketClientMessage{Type: dtos.WebsocketMessageTypes.Subscribe, RouteID: network.Route.ID})).To(Succeed())
@@ -71,9 +71,9 @@ var _ = Describe("released apps", Label("medium", "controller"), func() {
 		Expect(conn.ReadJSON(&pong)).To(Succeed())
 		Expect(pong.Type).To(Equal(dtos.WebsocketMessageTypes.Pong))
 
-		count, err := bundb.NewSelect().Model((*model.LiveDataSubscription)(nil)).Where("? = ?", bun.Ident("routeId"), network.Route.ID).Count(GinkgoT().Context())
+		count, err := database.LiveDataSubscriptions.Where(ant.Eq(&model.LiveDataSubscriptions.RouteID, network.Route.ID)).Count(GinkgoT().Context())
 		Expect(err).NotTo(HaveOccurred())
-		Expect(count).To(Equal(1))
+		Expect(count).To(BeEquivalentTo(1))
 
 		// The listener starts beside the server, so the first change can come before it.
 		received := make(chan uuid.UUID)
@@ -84,10 +84,7 @@ var _ = Describe("released apps", Label("medium", "controller"), func() {
 			}
 		}()
 		Eventually(func(g Gomega) {
-			_, err := bundb.NewUpdate().Model((*model.Route)(nil)).
-				Set("? = COALESCE(?, NOW()) + INTERVAL '1 hour'", bun.Ident("departuresSyncedAt"), bun.Ident("departuresSyncedAt")).
-				Where("? = ?", bun.Ident("id"), network.Route.ID).Exec(GinkgoT().Context())
-			g.Expect(err).NotTo(HaveOccurred())
+			test.Exec(database, `UPDATE "route" SET "departuresSyncedAt" = COALESCE("departuresSyncedAt", NOW()) + INTERVAL '1 hour' WHERE "id" = ?`, network.Route.ID)
 			g.Expect(received).To(Receive(Equal(network.Route.ID)))
 		}, "5s", "200ms").Should(Succeed())
 	})

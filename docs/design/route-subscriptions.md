@@ -107,7 +107,7 @@ If the tick finds no subscribed routes, it skips the upstream calls entirely.
 
 ### Listener
 
-A dedicated pgx connection, not taken from the bun pool, runs `LISTEN route_subscribed` and loops on `conn.WaitForNotification(ctx)`. Each payload is a route UUID sent to the worker channel.
+A dedicated pgx connection, not taken from the database pool, runs `LISTEN route_subscribed` and loops on `conn.WaitForNotification(ctx)`. Each payload is a route UUID sent to the worker channel.
 
 When the connection drops, reconnect with backoff. After reconnecting, trigger one full fetch, because notifications sent while it was disconnected are lost.
 

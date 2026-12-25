@@ -15,10 +15,10 @@ import (
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"github.com/uptrace/bun"
 
 	"github.com/MaroonRides/api/apps/gateway/dtos"
 	"github.com/MaroonRides/api/apps/gateway/repositories"
+	"github.com/MaroonRides/api/internal/db/model"
 	"github.com/MaroonRides/api/test"
 )
 
@@ -42,7 +42,7 @@ func readLines(body io.Reader) []wireLine {
 }
 
 var _ = Describe("SyncController", Label("medium", "controller"), func() {
-	var bundb *bun.DB
+	var database *model.DB
 	var app *gussettest.App
 
 	postWith := func(body string, header http.Header) *httptest.ResponseRecorder {
@@ -57,11 +57,11 @@ var _ = Describe("SyncController", Label("medium", "controller"), func() {
 
 	BeforeEach(func() {
 		app = startGateway()
-		bundb = app.Get[*bun.DB]()
+		database = app.Get[*model.DB]()
 	})
 
 	It("streams JSON lines", func() {
-		network := test.CreateNetwork(bundb, "01")
+		network := test.CreateNetwork(database, "01")
 		time.Sleep(2 * repositories.NowIDLag)
 
 		res := post(`{"protocol":1,"types":["RoutesV1","StopsV1"],"acks":[]}`)
@@ -81,7 +81,7 @@ var _ = Describe("SyncController", Label("medium", "controller"), func() {
 	})
 
 	It("leaves isLoop out of the RoutesV1 lines older apps read", func() {
-		test.CreateNetwork(bundb, "01")
+		test.CreateNetwork(database, "01")
 		time.Sleep(2 * repositories.NowIDLag)
 
 		res := post(`{"protocol":1,"types":["RoutesV1"],"acks":[]}`)
@@ -99,8 +99,8 @@ var _ = Describe("SyncController", Label("medium", "controller"), func() {
 	})
 
 	It("streams the timetables of every route", func() {
-		first := test.CreateNetwork(bundb, "01")
-		second := test.CreateNetwork(bundb, "02")
+		first := test.CreateNetwork(database, "01")
+		second := test.CreateNetwork(database, "02")
 		time.Sleep(2 * repositories.NowIDLag)
 
 		res := post(`{"protocol":1,"types":["TimetablesV1"],"acks":[]}`)
@@ -126,7 +126,7 @@ var _ = Describe("SyncController", Label("medium", "controller"), func() {
 		// gusset leaves small bodies alone, so the stream needs enough rows to be worth compressing.
 		BeforeEach(func() {
 			for i := range networks {
-				test.CreateNetwork(bundb, fmt.Sprintf("%02d", i))
+				test.CreateNetwork(database, fmt.Sprintf("%02d", i))
 			}
 			time.Sleep(2 * repositories.NowIDLag)
 		})
@@ -151,7 +151,7 @@ var _ = Describe("SyncController", Label("medium", "controller"), func() {
 	})
 
 	It("answers with a server error when the database fails before any line", func() {
-		Expect(bundb.Close()).To(Succeed())
+		Expect(database.Close()).To(Succeed())
 
 		res := post(`{"protocol":1,"types":["RoutesV1"]}`)
 
