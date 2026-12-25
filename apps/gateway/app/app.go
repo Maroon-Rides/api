@@ -35,7 +35,7 @@ var gateway = gusset.Module{
 			controllers.NewWebsocketController,
 			controllers.NewDatabaseListener,
 		},
-		Middleware: {middleware.NewWriteLimit},
+		Middleware: {middleware.NewTimeLimit},
 		Service: {
 			services.NewReportService,
 			services.NewSessionService,
