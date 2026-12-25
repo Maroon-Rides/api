@@ -36,7 +36,7 @@ func NewWebsocketMetrics(registry prometheus.Registerer) *WebsocketMetrics {
 		SubscribedRoutes: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
 			Name:      "websocket_subscribed_routes",
-			Help:      "Routes with at least one websocket client.",
+			Help:      "Routes with at least one websocket or Socket.IO client, at the last subscription write.",
 		}),
 		RouteClients: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Namespace: namespace,

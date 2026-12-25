@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/bwees/gusset"
+	"github.com/bwees/gusset/gussettest"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -84,6 +86,11 @@ func (c *fakeClient) Send(message any) error {
 	return nil
 }
 
+func newWebsocketService(repo services.LiveDataRepository, registry *prometheus.Registry) *services.WebsocketService {
+	app := gussettest.New(GinkgoTB(), func(struct{}) gusset.App { return gusset.App{} })
+	return services.NewWebsocketService(repo, metrics.NewWebsocketMetrics(registry), app.Get[*gusset.Events](), app.Get[*gusset.LiveRooms]())
+}
+
 var _ = Describe("WebsocketService", Label("unit"), func() {
 	var (
 		ctx      = context.Background()
@@ -98,7 +105,7 @@ var _ = Describe("WebsocketService", Label("unit"), func() {
 		routeA, routeB = newV7(), newV7()
 		repo = &fakeSubscriptionRepo{shortNames: map[uuid.UUID]string{routeA: "01", routeB: "12"}}
 		registry = prometheus.NewRegistry()
-		svc = services.NewWebsocketService(repo, metrics.NewWebsocketMetrics(registry))
+		svc = newWebsocketService(repo, registry)
 	})
 
 	expectMetrics := func(expected string, names ...string) {
@@ -185,7 +192,7 @@ gateway_websocket_route_clients{route="01"} 1
 
 	It("serves other clients while a subscription is being stored", func() {
 		blocking := &blockingSubscriptionRepo{writing: make(chan struct{}), release: make(chan struct{})}
-		svc := services.NewWebsocketService(blocking, metrics.NewWebsocketMetrics(prometheus.NewRegistry()))
+		svc := newWebsocketService(blocking, prometheus.NewRegistry())
 		first, second := &fakeClient{}, &fakeClient{}
 
 		subscribed := make(chan error)
@@ -228,7 +235,7 @@ gateway_websocket_route_clients{route="01"} 1
 
 		Expect(svc.VehiclesChanged(ctx, routeA)).To(Succeed())
 
-		Expect(onA.received).To(Equal([]any{dtos.NewWebsocketVehiclesMessage(routeA, repo.vehicles)}))
+		Expect(onA.received).To(Equal([]any{dtos.NewRouteVehiclesV1(routeA, repo.vehicles).WebsocketMessage()}))
 		Expect(onB.received).To(BeEmpty())
 	})
 
@@ -239,7 +246,7 @@ gateway_websocket_route_clients{route="01"} 1
 
 		Expect(svc.DeparturesChanged(ctx, routeA)).To(Succeed())
 
-		Expect(client.received).To(Equal([]any{dtos.NewWebsocketDeparturesMessage(routeA, repo.departures)}))
+		Expect(client.received).To(Equal([]any{dtos.NewRouteDeparturesV1(routeA, repo.departures).WebsocketMessage()}))
 	})
 
 	It("skips the read when no client is on the route", func() {
@@ -258,8 +265,8 @@ gateway_websocket_route_clients{route="01"} 1
 		Expect(svc.Subscribe(ctx, client, routeA)).To(Succeed())
 
 		Expect(client.received).To(Equal([]any{
-			dtos.NewWebsocketVehiclesMessage(routeA, repo.vehicles),
-			dtos.NewWebsocketDeparturesMessage(routeA, repo.departures),
+			dtos.NewRouteVehiclesV1(routeA, repo.vehicles).WebsocketMessage(),
+			dtos.NewRouteDeparturesV1(routeA, repo.departures).WebsocketMessage(),
 		}))
 	})
 
@@ -291,8 +298,8 @@ gateway_websocket_route_clients{route="01"} 1
 		Expect(svc.LiveDataAvailable(ctx, routeA)).To(Succeed())
 
 		want := []any{
-			dtos.NewWebsocketVehiclesMessage(routeA, repo.vehicles),
-			dtos.NewWebsocketDeparturesMessage(routeA, repo.departures),
+			dtos.NewRouteVehiclesV1(routeA, repo.vehicles).WebsocketMessage(),
+			dtos.NewRouteDeparturesV1(routeA, repo.departures).WebsocketMessage(),
 		}
 		Expect(first.received).To(Equal(want))
 		Expect(second.received).To(Equal(want))

@@ -26,6 +26,7 @@ var gateway = gusset.Module{
 	Layers: gusset.Layers{
 		Controller: {
 			controllers.NewHealthController,
+			controllers.NewLiveController,
 			controllers.NewReportController,
 			controllers.NewSyncController,
 			controllers.NewTripPlanController,
@@ -60,6 +61,8 @@ func New(c config.Config) gusset.App {
 	c.Web.Port = config.DefaultPort
 	// Every route serves public data, so any site may use it.
 	c.Web.Origins = []string{"*"}
+	c.Web.Live.PingInterval = config.LivePingInterval
+	c.Web.Live.PingTimeout = config.LivePingTimeout
 
 	return gusset.App{
 		Modules: []gusset.Module{gateway, web.Module(c.Web)},

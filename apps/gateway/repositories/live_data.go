@@ -2,8 +2,10 @@ package repositories
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/bwees/gusset/apperr"
 	"github.com/google/uuid"
 	"github.com/samber/lo"
 	"github.com/skudra-go/ant"
@@ -42,6 +44,9 @@ func (r *LiveDataRepository) IsLiveDataAvailable(ctx context.Context, routeID uu
 
 func (r *LiveDataRepository) GetRouteShortName(ctx context.Context, routeID uuid.UUID) (string, error) {
 	route, err := r.db.Routes.Column(&model.Routes.ShortName).Find(ctx, routeID)
+	if errors.Is(err, ant.ErrNotFound) {
+		return "", apperr.NotFound("there is no route %s", routeID)
+	}
 	if err != nil {
 		return "", err
 	}

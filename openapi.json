@@ -144,6 +144,116 @@
         ],
         "type": "object"
       },
+      "LiveDeparture": {
+        "additionalProperties": false,
+        "properties": {
+          "estimatedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "isCancelled": {
+            "type": "boolean"
+          },
+          "scheduledAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "stopId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stopId",
+          "scheduledAt",
+          "estimatedAt",
+          "isCancelled"
+        ],
+        "type": "object"
+      },
+      "LiveEvents": {
+        "properties": {
+          "RouteDeparturesV1": {
+            "$ref": "#/components/schemas/RouteDeparturesV1"
+          },
+          "RouteVehiclesV1": {
+            "$ref": "#/components/schemas/RouteVehiclesV1"
+          }
+        },
+        "required": [
+          "RouteDeparturesV1",
+          "RouteVehiclesV1"
+        ],
+        "type": "object"
+      },
+      "LiveVehicle": {
+        "additionalProperties": false,
+        "properties": {
+          "amenities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "capacity": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "directionId": {
+            "type": "string"
+          },
+          "heading": {
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "passengers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "seenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "speed": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "directionId",
+          "name",
+          "lat",
+          "lon",
+          "heading",
+          "speed",
+          "passengers",
+          "capacity",
+          "amenities",
+          "seenAt"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "additionalProperties": false,
         "properties": {
@@ -274,6 +384,25 @@
         ],
         "type": "object"
       },
+      "RouteDeparturesV1": {
+        "additionalProperties": false,
+        "properties": {
+          "departures": {
+            "items": {
+              "$ref": "#/components/schemas/LiveDeparture"
+            },
+            "type": "array"
+          },
+          "routeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "routeId",
+          "departures"
+        ],
+        "type": "object"
+      },
       "RouteV1SyncStreamLine": {
         "additionalProperties": false,
         "properties": {
@@ -313,6 +442,25 @@
           "type",
           "ack",
           "data"
+        ],
+        "type": "object"
+      },
+      "RouteVehiclesV1": {
+        "additionalProperties": false,
+        "properties": {
+          "routeId": {
+            "type": "string"
+          },
+          "vehicles": {
+            "items": {
+              "$ref": "#/components/schemas/LiveVehicle"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "routeId",
+          "vehicles"
         ],
         "type": "object"
       },
@@ -1529,5 +1677,8 @@
         ]
       }
     }
+  },
+  "x-live-events": {
+    "$ref": "#/components/schemas/LiveEvents"
   }
 }
