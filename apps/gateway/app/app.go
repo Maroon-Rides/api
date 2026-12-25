@@ -8,6 +8,7 @@ import (
 	"github.com/MaroonRides/api/apps/gateway/config"
 	"github.com/MaroonRides/api/apps/gateway/controllers"
 	"github.com/MaroonRides/api/apps/gateway/metrics"
+	"github.com/MaroonRides/api/apps/gateway/middleware"
 	"github.com/MaroonRides/api/apps/gateway/repositories"
 	"github.com/MaroonRides/api/apps/gateway/services"
 	"github.com/MaroonRides/api/internal/db"
@@ -15,6 +16,7 @@ import (
 
 const (
 	Controller gusset.Layer = "controller"
+	Middleware gusset.Layer = "middleware"
 	Service    gusset.Layer = "service"
 	Repository gusset.Layer = "repository"
 	Metrics    gusset.Layer = "metrics"
@@ -33,6 +35,7 @@ var gateway = gusset.Module{
 			controllers.NewWebsocketController,
 			controllers.NewDatabaseListener,
 		},
+		Middleware: {middleware.NewWriteLimit},
 		Service: {
 			services.NewReportService,
 			services.NewSessionService,
@@ -65,6 +68,7 @@ func New(c config.Config) gusset.App {
 		Modules: []gusset.Module{gateway, web.Module(c.Web)},
 		Rules: gusset.Rules{
 			Controller: {Service, Database},
+			Middleware: {},
 			Service:    {Repository, Metrics},
 			Repository: {Repository, Database},
 			Metrics:    {},
