@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	ariga.io/atlas v0.36.2-0.20250801020723-2aaaf0682dd9
 	ariga.io/atlas-provider-bun v0.0.3
-	github.com/bwees/gusset v0.3.2
+	github.com/bwees/gusset v0.3.3
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3
 	github.com/jackc/pgx/v5 v5.13.0
