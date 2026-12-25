@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.10.0](https://github.com/Maroon-Rides/api/compare/v1.9.4...v1.10.0) (2026-12-25)
+
+
+### Features
+
+* run the gateway and the requester on gusset ([#29](https://github.com/Maroon-Rides/api/issues/29)) ([34fbc91](https://github.com/Maroon-Rides/api/commit/34fbc918552b2e324fe70aa1e922ffe4b772ec2d))
+* send live data over Socket.IO ([#35](https://github.com/Maroon-Rides/api/issues/35)) ([92a3bbb](https://github.com/Maroon-Rides/api/commit/92a3bbb7466fa711c5e9cf437d9c2e893433a361))
+
+
+### Code Refactoring
+
+* move the database layer from bun to ant ([#32](https://github.com/Maroon-Rides/api/issues/32)) ([6a830c9](https://github.com/Maroon-Rides/api/commit/6a830c95d30fce6176d8d2dc66e9ca9d01b60f17))
+
 ## [1.9.4](https://github.com/Maroon-Rides/api/compare/v1.9.3...v1.9.4) (2026-12-23)
 
 
