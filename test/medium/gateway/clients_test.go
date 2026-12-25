@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bwees/gusset"
 	"github.com/bwees/gusset/gussettest"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
@@ -86,6 +87,33 @@ var _ = Describe("released apps", Label("medium", "controller"), func() {
 		Eventually(func(g Gomega) {
 			test.Exec(database, `UPDATE "route" SET "departuresSyncedAt" = COALESCE("departuresSyncedAt", NOW()) + INTERVAL '1 hour' WHERE "id" = ?`, network.Route.ID)
 			g.Expect(received).To(Receive(Equal(network.Route.ID)))
+		}, "5s", "200ms").Should(Succeed())
+	})
+
+	DescribeTable("can open a Socket.IO connection from their origin",
+		func(origin string) {
+			live := app.Visitor().With("Origin", origin).With("Sec-Fetch-Site", "cross-site").Live("/live")
+			Expect(live.Closed()).To(BeFalse())
+		},
+		Entry("iOS app", "capacitor://localhost"),
+		Entry("Android app", "https://localhost"),
+		Entry("web app", "https://web.maroonrides.app"),
+	)
+
+	It("get live data for the route they select", func() {
+		database := app.Get[*model.DB]()
+		network := test.CreateNetwork(database, "01")
+		live := app.Visitor().Live("/live")
+
+		live.Fails("not_found", "selectRoute", dtos.SelectRoute{RouteID: new(uuid.New())})
+		live.Emit[gusset.None]("selectRoute", dtos.SelectRoute{RouteID: &network.Route.ID})
+		Expect(live.Events[dtos.RouteDeparturesV1]("RouteDeparturesV1")).To(BeEmpty())
+		Expect(ant.Pluck(GinkgoT().Context(), database.LiveDataSubscriptions.Query(), &model.LiveDataSubscriptions.RouteID)).To(Equal([]uuid.UUID{network.Route.ID}))
+
+		// The listener starts beside the server, so the first change can come before it.
+		Eventually(func(g Gomega) {
+			test.Exec(database, `UPDATE "route" SET "departuresSyncedAt" = COALESCE("departuresSyncedAt", NOW()) + INTERVAL '1 hour' WHERE "id" = ?`, network.Route.ID)
+			g.Expect(live.Events[dtos.RouteDeparturesV1]("RouteDeparturesV1")).NotTo(BeEmpty())
 		}, "5s", "200ms").Should(Succeed())
 	})
 
