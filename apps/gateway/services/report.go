@@ -1,19 +1,18 @@
 package services
 
 import (
+	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
+
+	"github.com/bwees/gusset"
 
 	"github.com/MaroonRides/api/apps/gateway/dtos"
 	"github.com/MaroonRides/api/apps/gateway/metrics"
 )
 
-var ErrInvalidReport = errors.New("invalid report")
-
 const (
-	maxReportEvents = 50
 	// A client holds one ack per entity type, so anything past this is not a real client.
 	maxReportedAcks    = 64
 	maxReportedMessage = 512
@@ -68,27 +67,24 @@ func NewReportService(syncMetrics *metrics.SyncMetrics, reportMetrics *metrics.R
 }
 
 // Record drops a bad event instead of failing the request, so one event a gateway cannot read never loses the rest.
-func (s *ReportService) Record(req dtos.ReportRequest, userAgent string) error {
-	if len(req.Events) > maxReportEvents {
-		return fmt.Errorf("%w: %d events is more than %d", ErrInvalidReport, len(req.Events), maxReportEvents)
-	}
+func (s *ReportService) Record(ctx context.Context, req dtos.ReportRequest) (gusset.None, error) {
 	for _, event := range req.Events {
-		s.record(event, truncate(userAgent, maxReportedMessage))
+		s.record(ctx, event, truncate(req.UserAgent, maxReportedMessage))
 	}
-	return nil
+	return gusset.None{}, nil
 }
 
-func (s *ReportService) record(event dtos.ReportEvent, userAgent string) {
+func (s *ReportService) record(ctx context.Context, event dtos.ReportEvent, userAgent string) {
 	decode, ok := syncFailureDecoders[event.Type]
 	if !ok {
-		slog.Warn("dropped report event with unknown type", "type", truncate(string(event.Type), maxReportedMessage), "userAgent", userAgent)
+		slog.WarnContext(ctx, "dropped report event with unknown type", "type", truncate(string(event.Type), maxReportedMessage), "userAgent", userAgent)
 		s.reportMetrics.Received(metrics.UnknownReportType, metrics.ReportDropped)
 		return
 	}
 
 	failure, err := decode(event.Payload)
 	if err != nil {
-		slog.Warn("dropped report event with bad payload", "type", event.Type, "error", err, "userAgent", userAgent)
+		slog.WarnContext(ctx, "dropped report event with bad payload", "type", event.Type, "error", err, "userAgent", userAgent)
 		s.reportMetrics.Received(string(event.Type), metrics.ReportDropped)
 		return
 	}
@@ -101,7 +97,7 @@ func (s *ReportService) record(event dtos.ReportEvent, userAgent string) {
 	s.syncMetrics.Failed(failure.code, start)
 	s.reportMetrics.Received(string(event.Type), metrics.ReportRecorded)
 
-	slog.Warn("client sync failed",
+	slog.WarnContext(ctx, "client sync failed",
 		"type", event.Type,
 		"start", start,
 		"status", failure.status,

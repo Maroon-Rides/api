@@ -1,1664 +1,1525 @@
 {
-	"components": {
-		"schemas": {
-			"AlertDeleteV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncAlertDeleteV1"
-					},
-					"type": {
-						"const": "AlertDeleteV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"AlertDirectionDeleteV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncAlertDirectionDeleteV1"
-					},
-					"type": {
-						"const": "AlertDirectionDeleteV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"AlertDirectionV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncAlertDirectionV1"
-					},
-					"type": {
-						"const": "AlertDirectionV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"AlertV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncAlertV1"
-					},
-					"type": {
-						"const": "AlertV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"DirectionDeleteV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncDirectionDeleteV1"
-					},
-					"type": {
-						"const": "DirectionDeleteV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"DirectionV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncDirectionV1"
-					},
-					"type": {
-						"const": "DirectionV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"ErrorItem": {
-				"properties": {
-					"more": {
-						"additionalProperties": {
-							"description": "Additional information about the error"
-						},
-						"description": "Additional information about the error",
-						"type": [
-							"object",
-							"null"
-						]
-					},
-					"name": {
-						"description": "For example, name of the parameter that caused the error",
-						"type": "string"
-					},
-					"reason": {
-						"description": "Human readable error message",
-						"type": "string"
-					}
-				},
-				"required": [
-					"name",
-					"reason"
-				],
-				"type": "object"
-			},
-			"HTTPError": {
-				"description": "HTTPError schema",
-				"properties": {
-					"detail": {
-						"description": "Human readable error message",
-						"type": "string"
-					},
-					"errors": {
-						"items": {
-							"$ref": "#/components/schemas/ErrorItem"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					},
-					"instance": {
-						"type": "string"
-					},
-					"status": {
-						"description": "HTTP status code",
-						"example": 403,
-						"type": "integer"
-					},
-					"title": {
-						"description": "Short title of the error",
-						"type": "string"
-					},
-					"type": {
-						"description": "URL of the error type. Can be used to lookup the error in a documentation",
-						"type": "string"
-					}
-				},
-				"type": "object"
-			},
-			"ReportEvent": {
-				"discriminator": {
-					"mapping": {
-						"SyncFailedApplyV1": "#/components/schemas/SyncFailedApplyV1Event",
-						"SyncFailedHTTPStatusV1": "#/components/schemas/SyncFailedHTTPStatusV1Event",
-						"SyncFailedInvalidLineV1": "#/components/schemas/SyncFailedInvalidLineV1Event"
-					},
-					"propertyName": "type"
-				},
-				"oneOf": [
-					{
-						"$ref": "#/components/schemas/SyncFailedHTTPStatusV1Event"
-					},
-					{
-						"$ref": "#/components/schemas/SyncFailedInvalidLineV1Event"
-					},
-					{
-						"$ref": "#/components/schemas/SyncFailedApplyV1Event"
-					}
-				]
-			},
-			"ReportEventType": {
-				"description": "ReportEventType schema",
-				"enum": [
-					"SyncFailedHTTPStatusV1",
-					"SyncFailedInvalidLineV1",
-					"SyncFailedApplyV1"
-				],
-				"title": "ReportEventType",
-				"type": "string"
-			},
-			"ReportRequest": {
-				"description": "ReportRequest schema",
-				"properties": {
-					"events": {
-						"items": {
-							"$ref": "#/components/schemas/ReportEvent"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					}
-				},
-				"required": [
-					"events"
-				],
-				"type": "object"
-			},
-			"RouteDeleteV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncRouteDeleteV1"
-					},
-					"type": {
-						"const": "RouteDeleteV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"RouteDeleteV2Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncRouteDeleteV1"
-					},
-					"type": {
-						"const": "RouteDeleteV2",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"RouteV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncRouteV1"
-					},
-					"type": {
-						"const": "RouteV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"RouteV2Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncRouteV2"
-					},
-					"type": {
-						"const": "RouteV2",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"StopDeleteV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncStopDeleteV1"
-					},
-					"type": {
-						"const": "StopDeleteV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"StopV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncStopV1"
-					},
-					"type": {
-						"const": "StopV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"SupportedVersionResponse": {
-				"description": "SupportedVersionResponse schema",
-				"properties": {
-					"version": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"version"
-				],
-				"type": "object"
-			},
-			"SyncAlertDeleteV1": {
-				"description": "SyncAlertDeleteV1 schema",
-				"properties": {
-					"alertId": {
-						"format": "uuid",
-						"type": "string"
-					}
-				},
-				"required": [
-					"alertId"
-				],
-				"type": "object"
-			},
-			"SyncAlertDirectionDeleteV1": {
-				"description": "SyncAlertDirectionDeleteV1 schema",
-				"properties": {
-					"alertDirectionId": {
-						"format": "uuid",
-						"type": "string"
-					}
-				},
-				"required": [
-					"alertDirectionId"
-				],
-				"type": "object"
-			},
-			"SyncAlertDirectionV1": {
-				"description": "SyncAlertDirectionV1 schema",
-				"properties": {
-					"alertId": {
-						"format": "uuid",
-						"type": "string"
-					},
-					"directionId": {
-						"format": "uuid",
-						"type": "string"
-					},
-					"id": {
-						"format": "uuid",
-						"type": "string"
-					}
-				},
-				"required": [
-					"alertId",
-					"directionId",
-					"id"
-				],
-				"type": "object"
-			},
-			"SyncAlertV1": {
-				"description": "SyncAlertV1 schema",
-				"properties": {
-					"dailyEndTime": {
-						"type": "string"
-					},
-					"dailyStartTime": {
-						"type": "string"
-					},
-					"description": {
-						"type": "string"
-					},
-					"endsAt": {
-						"format": "date-time",
-						"nullable": true,
-						"type": "string"
-					},
-					"id": {
-						"format": "uuid",
-						"type": "string"
-					},
-					"startsAt": {
-						"format": "date-time",
-						"type": "string"
-					},
-					"timeRangeText": {
-						"type": "string"
-					},
-					"title": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"dailyEndTime",
-					"dailyStartTime",
-					"description",
-					"endsAt",
-					"id",
-					"startsAt",
-					"timeRangeText",
-					"title"
-				],
-				"type": "object"
-			},
-			"SyncCompleteV1": {
-				"description": "SyncCompleteV1 schema"
-			},
-			"SyncCompleteV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncCompleteV1"
-					},
-					"type": {
-						"const": "SyncCompleteV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"SyncDirectionDeleteV1": {
-				"description": "SyncDirectionDeleteV1 schema",
-				"properties": {
-					"directionId": {
-						"format": "uuid",
-						"type": "string"
-					}
-				},
-				"required": [
-					"directionId"
-				],
-				"type": "object"
-			},
-			"SyncDirectionV1": {
-				"description": "SyncDirectionV1 schema",
-				"properties": {
-					"destination": {
-						"type": "string"
-					},
-					"id": {
-						"format": "uuid",
-						"type": "string"
-					},
-					"path": {
-						"type": "string"
-					},
-					"routeId": {
-						"format": "uuid",
-						"type": "string"
-					},
-					"sequence": {
-						"type": "integer"
-					}
-				},
-				"required": [
-					"destination",
-					"id",
-					"path",
-					"routeId",
-					"sequence"
-				],
-				"type": "object"
-			},
-			"SyncEntityType": {
-				"description": "SyncEntityType schema",
-				"enum": [
-					"RouteV1",
-					"RouteV2",
-					"RouteDeleteV1",
-					"RouteDeleteV2",
-					"DirectionV1",
-					"DirectionDeleteV1",
-					"StopV1",
-					"StopDeleteV1",
-					"AlertV1",
-					"AlertDeleteV1",
-					"AlertDirectionV1",
-					"AlertDirectionDeleteV1",
-					"TimetableV1",
-					"TimetableDeleteV1",
-					"SyncResetV1",
-					"SyncCompleteV1"
-				],
-				"title": "SyncEntityType",
-				"type": "string"
-			},
-			"SyncFailedApplyV1": {
-				"description": "SyncFailedApplyV1 schema",
-				"properties": {
-					"acks": {
-						"items": {
-							"type": "string"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					},
-					"message": {
-						"type": "string"
-					},
-					"protocol": {
-						"$ref": "#/components/schemas/SyncProtocolVersion"
-					}
-				},
-				"required": [
-					"acks",
-					"protocol"
-				],
-				"type": "object"
-			},
-			"SyncFailedApplyV1Event": {
-				"properties": {
-					"payload": {
-						"$ref": "#/components/schemas/SyncFailedApplyV1"
-					},
-					"type": {
-						"const": "SyncFailedApplyV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"payload"
-				],
-				"type": "object"
-			},
-			"SyncFailedHTTPStatusV1": {
-				"description": "SyncFailedHTTPStatusV1 schema",
-				"properties": {
-					"acks": {
-						"items": {
-							"type": "string"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					},
-					"message": {
-						"type": "string"
-					},
-					"protocol": {
-						"$ref": "#/components/schemas/SyncProtocolVersion"
-					},
-					"status": {
-						"type": "integer"
-					}
-				},
-				"required": [
-					"acks",
-					"protocol",
-					"status"
-				],
-				"type": "object"
-			},
-			"SyncFailedHTTPStatusV1Event": {
-				"properties": {
-					"payload": {
-						"$ref": "#/components/schemas/SyncFailedHTTPStatusV1"
-					},
-					"type": {
-						"const": "SyncFailedHTTPStatusV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"payload"
-				],
-				"type": "object"
-			},
-			"SyncFailedInvalidLineV1": {
-				"description": "SyncFailedInvalidLineV1 schema",
-				"properties": {
-					"acks": {
-						"items": {
-							"type": "string"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					},
-					"message": {
-						"type": "string"
-					},
-					"protocol": {
-						"$ref": "#/components/schemas/SyncProtocolVersion"
-					}
-				},
-				"required": [
-					"acks",
-					"protocol"
-				],
-				"type": "object"
-			},
-			"SyncFailedInvalidLineV1Event": {
-				"properties": {
-					"payload": {
-						"$ref": "#/components/schemas/SyncFailedInvalidLineV1"
-					},
-					"type": {
-						"const": "SyncFailedInvalidLineV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"payload"
-				],
-				"type": "object"
-			},
-			"SyncProtocolVersion": {
-				"enum": [
-					1
-				],
-				"type": "integer"
-			},
-			"SyncRequest": {
-				"description": "SyncRequest schema",
-				"properties": {
-					"acks": {
-						"items": {
-							"type": "string"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					},
-					"protocol": {
-						"$ref": "#/components/schemas/SyncProtocolVersion"
-					},
-					"types": {
-						"items": {
-							"$ref": "#/components/schemas/SyncRequestType"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					}
-				},
-				"required": [
-					"acks",
-					"protocol",
-					"types"
-				],
-				"type": "object"
-			},
-			"SyncRequestType": {
-				"enum": [
-					"RoutesV1",
-					"RoutesV2",
-					"DirectionsV1",
-					"StopsV1",
-					"AlertsV1",
-					"AlertDirectionsV1",
-					"TimetablesV1"
-				],
-				"type": "string"
-			},
-			"SyncResetV1": {
-				"description": "SyncResetV1 schema"
-			},
-			"SyncResetV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncResetV1"
-					},
-					"type": {
-						"const": "SyncResetV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"SyncRouteDeleteV1": {
-				"description": "SyncRouteDeleteV1 schema",
-				"properties": {
-					"routeId": {
-						"format": "uuid",
-						"type": "string"
-					}
-				},
-				"required": [
-					"routeId"
-				],
-				"type": "object"
-			},
-			"SyncRouteV1": {
-				"description": "SyncRouteV1 schema",
-				"properties": {
-					"active": {
-						"type": "boolean"
-					},
-					"darkColor": {
-						"type": "string"
-					},
-					"id": {
-						"format": "uuid",
-						"type": "string"
-					},
-					"lightColor": {
-						"type": "string"
-					},
-					"longName": {
-						"type": "string"
-					},
-					"shortName": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"active",
-					"darkColor",
-					"id",
-					"lightColor",
-					"longName",
-					"shortName"
-				],
-				"type": "object"
-			},
-			"SyncRouteV2": {
-				"description": "SyncRouteV2 schema",
-				"properties": {
-					"active": {
-						"type": "boolean"
-					},
-					"darkColor": {
-						"type": "string"
-					},
-					"id": {
-						"format": "uuid",
-						"type": "string"
-					},
-					"isLoop": {
-						"type": "boolean"
-					},
-					"lightColor": {
-						"type": "string"
-					},
-					"longName": {
-						"type": "string"
-					},
-					"shortName": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"active",
-					"darkColor",
-					"id",
-					"isLoop",
-					"lightColor",
-					"longName",
-					"shortName"
-				],
-				"type": "object"
-			},
-			"SyncStopDeleteV1": {
-				"description": "SyncStopDeleteV1 schema",
-				"properties": {
-					"stopId": {
-						"format": "uuid",
-						"type": "string"
-					}
-				},
-				"required": [
-					"stopId"
-				],
-				"type": "object"
-			},
-			"SyncStopV1": {
-				"description": "SyncStopV1 schema",
-				"properties": {
-					"amenities": {
-						"items": {
-							"type": "string"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					},
-					"directionId": {
-						"format": "uuid",
-						"type": "string"
-					},
-					"id": {
-						"format": "uuid",
-						"type": "string"
-					},
-					"isTimepoint": {
-						"type": "boolean"
-					},
-					"lat": {
-						"format": "double",
-						"type": "number"
-					},
-					"lon": {
-						"format": "double",
-						"type": "number"
-					},
-					"name": {
-						"type": "string"
-					},
-					"sequence": {
-						"type": "integer"
-					}
-				},
-				"required": [
-					"amenities",
-					"directionId",
-					"id",
-					"isTimepoint",
-					"lat",
-					"lon",
-					"name",
-					"sequence"
-				],
-				"type": "object"
-			},
-			"SyncStreamLine": {
-				"discriminator": {
-					"mapping": {
-						"AlertDeleteV1": "#/components/schemas/AlertDeleteV1Line",
-						"AlertDirectionDeleteV1": "#/components/schemas/AlertDirectionDeleteV1Line",
-						"AlertDirectionV1": "#/components/schemas/AlertDirectionV1Line",
-						"AlertV1": "#/components/schemas/AlertV1Line",
-						"DirectionDeleteV1": "#/components/schemas/DirectionDeleteV1Line",
-						"DirectionV1": "#/components/schemas/DirectionV1Line",
-						"RouteDeleteV1": "#/components/schemas/RouteDeleteV1Line",
-						"RouteDeleteV2": "#/components/schemas/RouteDeleteV2Line",
-						"RouteV1": "#/components/schemas/RouteV1Line",
-						"RouteV2": "#/components/schemas/RouteV2Line",
-						"StopDeleteV1": "#/components/schemas/StopDeleteV1Line",
-						"StopV1": "#/components/schemas/StopV1Line",
-						"SyncCompleteV1": "#/components/schemas/SyncCompleteV1Line",
-						"SyncResetV1": "#/components/schemas/SyncResetV1Line",
-						"TimetableDeleteV1": "#/components/schemas/TimetableDeleteV1Line",
-						"TimetableV1": "#/components/schemas/TimetableV1Line"
-					},
-					"propertyName": "type"
-				},
-				"oneOf": [
-					{
-						"$ref": "#/components/schemas/RouteV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/RouteV2Line"
-					},
-					{
-						"$ref": "#/components/schemas/RouteDeleteV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/RouteDeleteV2Line"
-					},
-					{
-						"$ref": "#/components/schemas/DirectionV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/DirectionDeleteV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/StopV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/StopDeleteV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/AlertV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/AlertDeleteV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/AlertDirectionV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/AlertDirectionDeleteV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/TimetableV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/TimetableDeleteV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/SyncResetV1Line"
-					},
-					{
-						"$ref": "#/components/schemas/SyncCompleteV1Line"
-					}
-				]
-			},
-			"SyncTimetableDeleteV1": {
-				"description": "SyncTimetableDeleteV1 schema",
-				"properties": {
-					"timetableId": {
-						"format": "uuid",
-						"type": "string"
-					}
-				},
-				"required": [
-					"timetableId"
-				],
-				"type": "object"
-			},
-			"SyncTimetableV1": {
-				"description": "SyncTimetableV1 schema",
-				"properties": {
-					"departures": {
-						"items": {
-							"format": "date-time",
-							"type": "string"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					},
-					"id": {
-						"format": "uuid",
-						"type": "string"
-					},
-					"serviceDate": {
-						"format": "date",
-						"type": "string"
-					},
-					"stopId": {
-						"format": "uuid",
-						"type": "string"
-					}
-				},
-				"required": [
-					"departures",
-					"id",
-					"serviceDate",
-					"stopId"
-				],
-				"type": "object"
-			},
-			"TimetableDeleteV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncTimetableDeleteV1"
-					},
-					"type": {
-						"const": "TimetableDeleteV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"TimetableV1Line": {
-				"properties": {
-					"ack": {
-						"type": "string"
-					},
-					"data": {
-						"$ref": "#/components/schemas/SyncTimetableV1"
-					},
-					"type": {
-						"const": "TimetableV1",
-						"type": "string"
-					}
-				},
-				"required": [
-					"type",
-					"ack",
-					"data"
-				],
-				"type": "object"
-			},
-			"TripBounds": {
-				"properties": {
-					"neLat": {
-						"format": "double",
-						"type": "number"
-					},
-					"neLon": {
-						"format": "double",
-						"type": "number"
-					},
-					"swLat": {
-						"format": "double",
-						"type": "number"
-					},
-					"swLon": {
-						"format": "double",
-						"type": "number"
-					}
-				},
-				"required": [
-					"neLat",
-					"neLon",
-					"swLat",
-					"swLon"
-				],
-				"type": "object"
-			},
-			"TripEndpoint": {
-				"properties": {
-					"lat": {
-						"format": "double",
-						"type": "number"
-					},
-					"lon": {
-						"format": "double",
-						"type": "number"
-					},
-					"name": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"lat",
-					"lon",
-					"name"
-				],
-				"type": "object"
-			},
-			"TripItinerary": {
-				"properties": {
-					"arriveAt": {
-						"format": "date-time",
-						"type": "string"
-					},
-					"bounds": {
-						"$ref": "#/components/schemas/TripBounds"
-					},
-					"departAt": {
-						"format": "date-time",
-						"type": "string"
-					},
-					"legs": {
-						"items": {
-							"$ref": "#/components/schemas/TripLeg"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					},
-					"walkingDistanceMeters": {
-						"format": "double",
-						"type": "number"
-					},
-					"walkingSeconds": {
-						"type": "integer"
-					},
-					"warnings": {
-						"items": {
-							"type": "string"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					}
-				},
-				"required": [
-					"arriveAt",
-					"bounds",
-					"departAt",
-					"legs",
-					"walkingDistanceMeters",
-					"walkingSeconds",
-					"warnings"
-				],
-				"type": "object"
-			},
-			"TripLeg": {
-				"properties": {
-					"endAt": {
-						"format": "date-time",
-						"type": "string"
-					},
-					"from": {
-						"$ref": "#/components/schemas/TripPlace"
-					},
-					"path": {
-						"type": "string"
-					},
-					"ride": {
-						"$ref": "#/components/schemas/TripRide"
-					},
-					"startAt": {
-						"format": "date-time",
-						"type": "string"
-					},
-					"to": {
-						"$ref": "#/components/schemas/TripPlace"
-					},
-					"type": {
-						"$ref": "#/components/schemas/TripLegType"
-					},
-					"walk": {
-						"$ref": "#/components/schemas/TripWalk"
-					}
-				},
-				"required": [
-					"endAt",
-					"from",
-					"path",
-					"startAt",
-					"to",
-					"type"
-				],
-				"type": "object"
-			},
-			"TripLegType": {
-				"enum": [
-					"walk",
-					"ride",
-					"wait"
-				],
-				"type": "string"
-			},
-			"TripPlace": {
-				"properties": {
-					"lat": {
-						"format": "double",
-						"type": "number"
-					},
-					"lon": {
-						"format": "double",
-						"type": "number"
-					},
-					"name": {
-						"type": "string"
-					},
-					"stopCode": {
-						"nullable": true,
-						"type": "string"
-					},
-					"stopId": {
-						"format": "uuid",
-						"nullable": true,
-						"type": "string"
-					}
-				},
-				"required": [
-					"lat",
-					"lon",
-					"name",
-					"stopCode",
-					"stopId"
-				],
-				"type": "object"
-			},
-			"TripPlanRequest": {
-				"description": "TripPlanRequest schema",
-				"properties": {
-					"destination": {
-						"$ref": "#/components/schemas/TripEndpoint"
-					},
-					"origin": {
-						"$ref": "#/components/schemas/TripEndpoint"
-					},
-					"preference": {
-						"$ref": "#/components/schemas/TripPreference"
-					},
-					"time": {
-						"format": "date-time",
-						"type": "string"
-					},
-					"timeKind": {
-						"$ref": "#/components/schemas/TripTimeKind"
-					}
-				},
-				"required": [
-					"destination",
-					"origin"
-				],
-				"type": "object"
-			},
-			"TripPlanResponse": {
-				"description": "TripPlanResponse schema",
-				"properties": {
-					"itineraries": {
-						"items": {
-							"$ref": "#/components/schemas/TripItinerary"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					}
-				},
-				"required": [
-					"itineraries"
-				],
-				"type": "object"
-			},
-			"TripPreference": {
-				"enum": [
-					"best",
-					"fewerTransfers",
-					"lessWalking"
-				],
-				"type": "string"
-			},
-			"TripRide": {
-				"properties": {
-					"directionId": {
-						"format": "uuid",
-						"nullable": true,
-						"type": "string"
-					},
-					"headsign": {
-						"type": "string"
-					},
-					"routeId": {
-						"format": "uuid",
-						"nullable": true,
-						"type": "string"
-					},
-					"routeShortName": {
-						"type": "string"
-					},
-					"stopCount": {
-						"type": "integer"
-					}
-				},
-				"required": [
-					"directionId",
-					"headsign",
-					"routeId",
-					"routeShortName",
-					"stopCount"
-				],
-				"type": "object"
-			},
-			"TripTimeKind": {
-				"enum": [
-					"departAt",
-					"arriveBy"
-				],
-				"type": "string"
-			},
-			"TripWalk": {
-				"properties": {
-					"distanceMeters": {
-						"format": "double",
-						"type": "number"
-					},
-					"steps": {
-						"items": {
-							"$ref": "#/components/schemas/TripWalkStep"
-						},
-						"type": [
-							"array",
-							"null"
-						]
-					}
-				},
-				"required": [
-					"distanceMeters",
-					"steps"
-				],
-				"type": "object"
-			},
-			"TripWalkStep": {
-				"properties": {
-					"instruction": {
-						"type": "string"
-					},
-					"path": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"instruction",
-					"path"
-				],
-				"type": "object"
-			},
-			"unknown-interface": {
-				"description": "unknown-interface schema"
-			}
-		}
-	},
-	"info": {
-		"description": "\nThis is the autogenerated OpenAPI documentation for your [Fuego](https://github.com/go-fuego/fuego) API.\n\nBelow is a Fuego Cheatsheet to help you get started. Don't hesitate to check the [Fuego documentation](https://go-fuego.dev) for more details.\n\nHappy coding! 🔥\n\n## Usage\n\n### Route registration\n\n```go\nfunc main() {\n\t// Create a new server\n\ts := fuego.NewServer()\n\n\t// Register some routes\n\tfuego.Post(s, \"/hello\", myController)\n\tfuego.Get(s, \"/myPath\", otherController)\n\tfuego.Put(s, \"/hello\", thirdController)\n\n\tadminRoutes := fuego.Group(s, \"/admin\")\n\tfuego.Use(adminRoutes, myMiddleware) // This middleware (for authentication, etc...) will be available for routes starting by /admin/*, \n\tfuego.Get(adminRoutes, \"/hello\", groupController) // This route will be available at /admin/hello\n\n\t// Start the server\n\ts.Start()\n}\n```\n\n### Basic controller\n\n```go\ntype MyBody struct {\n\tName string `json:\"name\" validate:\"required,max=30\"`\n}\n\ntype MyResponse struct {\n\tAnswer string `json:\"answer\"`\n}\n\nfunc hello(ctx fuego.ContextWithBody[MyBody]) (*MyResponse, error) {\n\tbody, err := ctx.Body()\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\n\treturn \u0026MyResponse{Answer: \"Hello \" + body.Name}, nil\n}\n```\n\n### Add openAPI information to the route\n\n```go\nimport (\n\t\"github.com/go-fuego/fuego\"\n\t\"github.com/go-fuego/fuego/option\"\n\t\"github.com/go-fuego/fuego/param\"\n)\n\nfunc main() {\n\ts := fuego.NewServer()\n\n\t// Custom OpenAPI options\n\tfuego.Post(s, \"/\", myController\n\t\toption.Description(\"This route does something...\"),\n\t\toption.Summary(\"This is my summary\"),\n\t\toption.Tags(\"MyTag\"), // A tag is set by default according to the return type (can be deactivated)\n\t\toption.Deprecated(), // Marks the route as deprecated in the OpenAPI spec\n\n\t\toption.Query(\"name\", \"Declares a query parameter with default value\", param.Default(\"Carmack\")),\n\t\toption.Header(\"Authorization\", \"Bearer token\", param.Required()),\n\t\toptionPagination,\n\t\toptionCustomBehavior,\n\t)\n\n\ts.Run()\n}\n\nvar optionPagination = option.Group(\n\toption.QueryInt(\"page\", \"Page number\", param.Default(1), param.Example(\"1st page\", 1), param.Example(\"42nd page\", 42)),\n\toption.QueryInt(\"perPage\", \"Number of items per page\"),\n)\n\nvar optionCustomBehavior = func(r *fuego.BaseRoute) {\n\tr.XXX = \"YYY\"\n}\n```\n\nThen, in the controller\n\n```go\ntype MyResponse struct {\n\tAnswer string `json:\"answer\"`\n}\n\nfunc getAllPets(ctx fuego.ContextNoBody) (*MyResponse, error) {\n\tname := ctx.QueryParam(\"name\")\n\tperPage, _ := ctx.QueryParamIntErr(\"per_page\")\n\n\treturn \u0026MyResponse{Answer: \"Hello \" + name}, nil\n}\n```\n",
-		"title": "OpenAPI",
-		"version": "0.0.1"
-	},
-	"openapi": "3.1.0",
-	"paths": {
-		"/api/reports": {
-			"post": {
-				"description": "#### Controller: \n\n`github.com/MaroonRides/api/apps/gateway/controllers.(*ReportController).report`\n\n#### Middlewares:\n\n- `github.com/MaroonRides/api/apps/gateway/controllers.limitBody`\n\n---\n\nRecords each event. An event with an unknown type or a bad payload is dropped without failing the rest.",
-				"operationId": "report",
-				"parameters": [
-					{
-						"in": "header",
-						"name": "Accept",
-						"schema": {
-							"type": "string"
-						}
-					}
-				],
-				"requestBody": {
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/ReportRequest"
-							}
-						}
-					},
-					"description": "Request body for dtos.ReportRequest",
-					"required": true
-				},
-				"responses": {
-					"204": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/unknown-interface"
-								}
-							}
-						},
-						"description": "No Content"
-					},
-					"400": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							},
-							"application/xml": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							}
-						},
-						"description": "Bad Request _(validation or deserialization error)_"
-					},
-					"500": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							},
-							"application/xml": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							}
-						},
-						"description": "Internal Server Error _(panics)_"
-					}
-				},
-				"summary": "Report client events",
-				"tags": [
-					"api"
-				]
-			}
-		},
-		"/api/sync/stream": {
-			"post": {
-				"description": "#### Controller: \n\n`github.com/MaroonRides/api/apps/gateway/controllers.(*SyncController).stream`\n\n#### Middlewares:\n\n- `github.com/MaroonRides/api/apps/gateway/controllers.gzipped`\n\n---\n\nStreams every change after the given acks as JSON lines. Each line is one SyncStreamLine.",
-				"operationId": "syncStream",
-				"parameters": [
-					{
-						"in": "header",
-						"name": "Accept",
-						"schema": {
-							"type": "string"
-						}
-					}
-				],
-				"requestBody": {
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/SyncRequest"
-							}
-						}
-					},
-					"description": "Request body for dtos.SyncRequest",
-					"required": true
-				},
-				"responses": {
-					"200": {
-						"content": {
-							"application/jsonlines+json": {
-								"schema": {
-									"$ref": "#/components/schemas/SyncStreamLine"
-								}
-							}
-						},
-						"description": "One SyncStreamLine per line"
-					},
-					"400": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							},
-							"application/xml": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							}
-						},
-						"description": "Bad Request _(validation or deserialization error)_"
-					},
-					"500": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							},
-							"application/xml": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							}
-						},
-						"description": "Internal Server Error _(panics)_"
-					}
-				},
-				"summary": "Stream sync changes",
-				"tags": [
-					"api"
-				]
-			}
-		},
-		"/api/trip-plan": {
-			"post": {
-				"description": "#### Controller: \n\n`github.com/MaroonRides/api/apps/gateway/controllers.(*TripPlanController).plan`\n\n---\n\n",
-				"operationId": "planTrip",
-				"parameters": [
-					{
-						"in": "header",
-						"name": "Accept",
-						"schema": {
-							"type": "string"
-						}
-					}
-				],
-				"requestBody": {
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/TripPlanRequest"
-							}
-						}
-					},
-					"description": "Request body for dtos.TripPlanRequest",
-					"required": true
-				},
-				"responses": {
-					"200": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/TripPlanResponse"
-								}
-							}
-						},
-						"description": "OK"
-					},
-					"400": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							},
-							"application/xml": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							}
-						},
-						"description": "Bad Request _(validation or deserialization error)_"
-					},
-					"500": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							},
-							"application/xml": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							}
-						},
-						"description": "Internal Server Error _(panics)_"
-					},
-					"502": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							}
-						},
-						"description": "The upstream trip planner failed"
-					}
-				},
-				"summary": "Plan a trip between two coordinates",
-				"tags": [
-					"api"
-				]
-			}
-		},
-		"/api/version/supported": {
-			"get": {
-				"description": "#### Controller: \n\n`github.com/MaroonRides/api/apps/gateway/controllers.(*VersionController).supportedVersion`\n\n---\n\n",
-				"operationId": "getSupportedVersion",
-				"parameters": [
-					{
-						"in": "header",
-						"name": "Accept",
-						"schema": {
-							"type": "string"
-						}
-					}
-				],
-				"responses": {
-					"200": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/SupportedVersionResponse"
-								}
-							}
-						},
-						"description": "OK"
-					},
-					"400": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							},
-							"application/xml": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							}
-						},
-						"description": "Bad Request _(validation or deserialization error)_"
-					},
-					"500": {
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							},
-							"application/xml": {
-								"schema": {
-									"$ref": "#/components/schemas/HTTPError"
-								}
-							}
-						},
-						"description": "Internal Server Error _(panics)_"
-					}
-				},
-				"summary": "Get the minimum supported version that the server supports communicating with",
-				"tags": [
-					"api"
-				]
-			}
-		}
-	},
-	"tags": [
-		{
-			"name": "api"
-		}
-	]
+  "components": {
+    "schemas": {
+      "AlertDeleteV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncAlertDeleteV1"
+          },
+          "type": {
+            "const": "AlertDeleteV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "AlertDirectionDeleteV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncAlertDirectionDeleteV1"
+          },
+          "type": {
+            "const": "AlertDirectionDeleteV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "AlertDirectionV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncAlertDirectionV1"
+          },
+          "type": {
+            "const": "AlertDirectionV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "AlertV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncAlertV1"
+          },
+          "type": {
+            "const": "AlertV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "DirectionDeleteV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncDirectionDeleteV1"
+          },
+          "type": {
+            "const": "DirectionDeleteV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "DirectionV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncDirectionV1"
+          },
+          "type": {
+            "const": "DirectionV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "Field": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "description": "Name of the JSON field or parameter, such as members[0].userId",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "type": "object"
+      },
+      "Problem": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "Stable text for programs",
+            "type": "string"
+          },
+          "detail": {
+            "description": "Text for a person",
+            "type": "string"
+          },
+          "errors": {
+            "description": "Wrong fields of the input",
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            },
+            "type": "array"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "title",
+          "code",
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "ReportEvent": {
+        "discriminator": {
+          "mapping": {
+            "SyncFailedApplyV1": "#/components/schemas/SyncFailedApplyV1Event",
+            "SyncFailedHTTPStatusV1": "#/components/schemas/SyncFailedHTTPStatusV1Event",
+            "SyncFailedInvalidLineV1": "#/components/schemas/SyncFailedInvalidLineV1Event"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SyncFailedApplyV1Event"
+          },
+          {
+            "$ref": "#/components/schemas/SyncFailedHTTPStatusV1Event"
+          },
+          {
+            "$ref": "#/components/schemas/SyncFailedInvalidLineV1Event"
+          }
+        ],
+        "x-type-enum": {
+          "$ref": "#/components/schemas/ReportEventType"
+        }
+      },
+      "ReportEventType": {
+        "enum": [
+          "SyncFailedHTTPStatusV1",
+          "SyncFailedInvalidLineV1",
+          "SyncFailedApplyV1"
+        ],
+        "type": "string"
+      },
+      "ReportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ReportEvent"
+            },
+            "maxItems": 50,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
+      },
+      "RouteDeleteV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncRouteDeleteV1"
+          },
+          "type": {
+            "const": "RouteDeleteV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "RouteDeleteV2Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncRouteDeleteV1"
+          },
+          "type": {
+            "const": "RouteDeleteV2",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "RouteV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncRouteV1"
+          },
+          "type": {
+            "const": "RouteV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "RouteV2Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncRouteV2"
+          },
+          "type": {
+            "const": "RouteV2",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "StopDeleteV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncStopDeleteV1"
+          },
+          "type": {
+            "const": "StopDeleteV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "StopV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncStopV1"
+          },
+          "type": {
+            "const": "StopV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "SupportedVersionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
+      "SyncAlertDeleteV1": {
+        "additionalProperties": false,
+        "properties": {
+          "alertId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "alertId"
+        ],
+        "type": "object"
+      },
+      "SyncAlertDirectionDeleteV1": {
+        "additionalProperties": false,
+        "properties": {
+          "alertDirectionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "alertDirectionId"
+        ],
+        "type": "object"
+      },
+      "SyncAlertDirectionV1": {
+        "additionalProperties": false,
+        "properties": {
+          "alertId": {
+            "type": "string"
+          },
+          "directionId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "alertId",
+          "directionId"
+        ],
+        "type": "object"
+      },
+      "SyncAlertV1": {
+        "additionalProperties": false,
+        "properties": {
+          "dailyEndTime": {
+            "type": "string"
+          },
+          "dailyStartTime": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "timeRangeText": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "timeRangeText",
+          "dailyStartTime",
+          "dailyEndTime",
+          "startsAt",
+          "endsAt"
+        ],
+        "type": "object"
+      },
+      "SyncCompleteV1": {},
+      "SyncCompleteV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncCompleteV1"
+          },
+          "type": {
+            "const": "SyncCompleteV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "SyncDirectionDeleteV1": {
+        "additionalProperties": false,
+        "properties": {
+          "directionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directionId"
+        ],
+        "type": "object"
+      },
+      "SyncDirectionV1": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "routeId": {
+            "type": "string"
+          },
+          "sequence": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "routeId",
+          "destination",
+          "sequence",
+          "path"
+        ],
+        "type": "object"
+      },
+      "SyncEntityType": {
+        "enum": [
+          "RouteV1",
+          "RouteV2",
+          "RouteDeleteV1",
+          "RouteDeleteV2",
+          "DirectionV1",
+          "DirectionDeleteV1",
+          "StopV1",
+          "StopDeleteV1",
+          "AlertV1",
+          "AlertDeleteV1",
+          "AlertDirectionV1",
+          "AlertDirectionDeleteV1",
+          "TimetableV1",
+          "TimetableDeleteV1",
+          "SyncResetV1",
+          "SyncCompleteV1"
+        ],
+        "type": "string"
+      },
+      "SyncFailedApplyV1": {
+        "additionalProperties": false,
+        "properties": {
+          "acks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/SyncProtocolVersion"
+          }
+        },
+        "required": [
+          "protocol",
+          "acks"
+        ],
+        "type": "object"
+      },
+      "SyncFailedApplyV1Event": {
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/SyncFailedApplyV1"
+          },
+          "type": {
+            "const": "SyncFailedApplyV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payload",
+          "type"
+        ],
+        "type": "object"
+      },
+      "SyncFailedHTTPStatusV1": {
+        "additionalProperties": false,
+        "properties": {
+          "acks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/SyncProtocolVersion"
+          },
+          "status": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "protocol",
+          "acks",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SyncFailedHTTPStatusV1Event": {
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/SyncFailedHTTPStatusV1"
+          },
+          "type": {
+            "const": "SyncFailedHTTPStatusV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payload",
+          "type"
+        ],
+        "type": "object"
+      },
+      "SyncFailedInvalidLineV1": {
+        "additionalProperties": false,
+        "properties": {
+          "acks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/SyncProtocolVersion"
+          }
+        },
+        "required": [
+          "protocol",
+          "acks"
+        ],
+        "type": "object"
+      },
+      "SyncFailedInvalidLineV1Event": {
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/SyncFailedInvalidLineV1"
+          },
+          "type": {
+            "const": "SyncFailedInvalidLineV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payload",
+          "type"
+        ],
+        "type": "object"
+      },
+      "SyncProtocolVersion": {
+        "enum": [
+          1
+        ],
+        "type": "integer",
+        "x-stream-line": {
+          "$ref": "#/components/schemas/SyncStreamLine"
+        }
+      },
+      "SyncRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "acks": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/SyncProtocolVersion"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/SyncRequestType"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "protocol",
+          "types"
+        ],
+        "type": "object"
+      },
+      "SyncRequestType": {
+        "enum": [
+          "RoutesV1",
+          "RoutesV2",
+          "DirectionsV1",
+          "StopsV1",
+          "AlertsV1",
+          "AlertDirectionsV1",
+          "TimetablesV1"
+        ],
+        "type": "string"
+      },
+      "SyncResetV1": {},
+      "SyncResetV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncResetV1"
+          },
+          "type": {
+            "const": "SyncResetV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "SyncRouteDeleteV1": {
+        "additionalProperties": false,
+        "properties": {
+          "routeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "routeId"
+        ],
+        "type": "object"
+      },
+      "SyncRouteV1": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "darkColor": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lightColor": {
+            "type": "string"
+          },
+          "longName": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "shortName",
+          "longName",
+          "lightColor",
+          "darkColor",
+          "active"
+        ],
+        "type": "object"
+      },
+      "SyncRouteV2": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "darkColor": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isLoop": {
+            "type": "boolean"
+          },
+          "lightColor": {
+            "type": "string"
+          },
+          "longName": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "shortName",
+          "longName",
+          "lightColor",
+          "darkColor",
+          "active",
+          "isLoop"
+        ],
+        "type": "object"
+      },
+      "SyncStopDeleteV1": {
+        "additionalProperties": false,
+        "properties": {
+          "stopId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stopId"
+        ],
+        "type": "object"
+      },
+      "SyncStopV1": {
+        "additionalProperties": false,
+        "properties": {
+          "amenities": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "directionId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isTimepoint": {
+            "type": "boolean"
+          },
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sequence": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "directionId",
+          "name",
+          "lat",
+          "lon",
+          "amenities",
+          "sequence",
+          "isTimepoint"
+        ],
+        "type": "object"
+      },
+      "SyncStreamLine": {
+        "discriminator": {
+          "mapping": {
+            "AlertDeleteV1": "#/components/schemas/AlertDeleteV1Line",
+            "AlertDirectionDeleteV1": "#/components/schemas/AlertDirectionDeleteV1Line",
+            "AlertDirectionV1": "#/components/schemas/AlertDirectionV1Line",
+            "AlertV1": "#/components/schemas/AlertV1Line",
+            "DirectionDeleteV1": "#/components/schemas/DirectionDeleteV1Line",
+            "DirectionV1": "#/components/schemas/DirectionV1Line",
+            "RouteDeleteV1": "#/components/schemas/RouteDeleteV1Line",
+            "RouteDeleteV2": "#/components/schemas/RouteDeleteV2Line",
+            "RouteV1": "#/components/schemas/RouteV1Line",
+            "RouteV2": "#/components/schemas/RouteV2Line",
+            "StopDeleteV1": "#/components/schemas/StopDeleteV1Line",
+            "StopV1": "#/components/schemas/StopV1Line",
+            "SyncCompleteV1": "#/components/schemas/SyncCompleteV1Line",
+            "SyncResetV1": "#/components/schemas/SyncResetV1Line",
+            "TimetableDeleteV1": "#/components/schemas/TimetableDeleteV1Line",
+            "TimetableV1": "#/components/schemas/TimetableV1Line"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AlertDeleteV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/AlertDirectionDeleteV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/AlertDirectionV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/AlertV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/DirectionDeleteV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/DirectionV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/RouteDeleteV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/RouteDeleteV2Line"
+          },
+          {
+            "$ref": "#/components/schemas/RouteV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/RouteV2Line"
+          },
+          {
+            "$ref": "#/components/schemas/StopDeleteV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/StopV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/SyncCompleteV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/SyncResetV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/TimetableDeleteV1Line"
+          },
+          {
+            "$ref": "#/components/schemas/TimetableV1Line"
+          }
+        ],
+        "x-type-enum": {
+          "$ref": "#/components/schemas/SyncEntityType"
+        }
+      },
+      "SyncTimetableDeleteV1": {
+        "additionalProperties": false,
+        "properties": {
+          "timetableId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "timetableId"
+        ],
+        "type": "object"
+      },
+      "SyncTimetableV1": {
+        "additionalProperties": false,
+        "properties": {
+          "departures": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "serviceDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "stopId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stopId",
+          "serviceDate",
+          "departures"
+        ],
+        "type": "object"
+      },
+      "TimetableDeleteV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncTimetableDeleteV1"
+          },
+          "type": {
+            "const": "TimetableDeleteV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "TimetableV1Line": {
+        "properties": {
+          "ack": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SyncTimetableV1"
+          },
+          "type": {
+            "const": "TimetableV1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ack",
+          "data",
+          "type"
+        ],
+        "type": "object"
+      },
+      "TripBounds": {
+        "additionalProperties": false,
+        "properties": {
+          "neLat": {
+            "format": "double",
+            "type": "number"
+          },
+          "neLon": {
+            "format": "double",
+            "type": "number"
+          },
+          "swLat": {
+            "format": "double",
+            "type": "number"
+          },
+          "swLon": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "swLat",
+          "swLon",
+          "neLat",
+          "neLon"
+        ],
+        "type": "object"
+      },
+      "TripEndpoint": {
+        "additionalProperties": false,
+        "properties": {
+          "lat": {
+            "format": "double",
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "lat",
+          "lon"
+        ],
+        "type": "object"
+      },
+      "TripItinerary": {
+        "additionalProperties": false,
+        "properties": {
+          "arriveAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "bounds": {
+            "$ref": "#/components/schemas/TripBounds"
+          },
+          "departAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/TripLeg"
+            },
+            "type": "array"
+          },
+          "walkingDistanceMeters": {
+            "format": "double",
+            "type": "number"
+          },
+          "walkingSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "departAt",
+          "arriveAt",
+          "walkingSeconds",
+          "walkingDistanceMeters",
+          "warnings",
+          "bounds",
+          "legs"
+        ],
+        "type": "object"
+      },
+      "TripLeg": {
+        "additionalProperties": false,
+        "properties": {
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/TripPlace"
+          },
+          "path": {
+            "type": "string"
+          },
+          "ride": {
+            "$ref": "#/components/schemas/TripRide"
+          },
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/components/schemas/TripPlace"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TripLegType"
+          },
+          "walk": {
+            "$ref": "#/components/schemas/TripWalk"
+          }
+        },
+        "required": [
+          "type",
+          "startAt",
+          "endAt",
+          "from",
+          "to",
+          "path"
+        ],
+        "type": "object"
+      },
+      "TripLegType": {
+        "enum": [
+          "walk",
+          "ride",
+          "wait"
+        ],
+        "type": "string"
+      },
+      "TripPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "stopCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stopId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "lat",
+          "lon",
+          "stopCode",
+          "stopId"
+        ],
+        "type": "object"
+      },
+      "TripPlanRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "$ref": "#/components/schemas/TripEndpoint"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/TripEndpoint"
+          },
+          "preference": {
+            "$ref": "#/components/schemas/TripPreference"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "timeKind": {
+            "$ref": "#/components/schemas/TripTimeKind"
+          }
+        },
+        "required": [
+          "origin",
+          "destination"
+        ],
+        "type": "object"
+      },
+      "TripPlanResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "itineraries": {
+            "items": {
+              "$ref": "#/components/schemas/TripItinerary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "itineraries"
+        ],
+        "type": "object"
+      },
+      "TripPreference": {
+        "enum": [
+          "best",
+          "fewerTransfers",
+          "lessWalking"
+        ],
+        "type": "string"
+      },
+      "TripRide": {
+        "additionalProperties": false,
+        "properties": {
+          "directionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headsign": {
+            "type": "string"
+          },
+          "routeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "routeShortName": {
+            "type": "string"
+          },
+          "stopCount": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "routeId",
+          "directionId",
+          "routeShortName",
+          "headsign",
+          "stopCount"
+        ],
+        "type": "object"
+      },
+      "TripTimeKind": {
+        "enum": [
+          "departAt",
+          "arriveBy"
+        ],
+        "type": "string"
+      },
+      "TripWalk": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceMeters": {
+            "format": "double",
+            "type": "number"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/TripWalkStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "distanceMeters",
+          "steps"
+        ],
+        "type": "object"
+      },
+      "TripWalkStep": {
+        "additionalProperties": false,
+        "properties": {
+          "instruction": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "instruction",
+          "path"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "gateway",
+    "version": "(devel)"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/reports": {
+      "post": {
+        "operationId": "report",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "User-Agent",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "Record client events. An event with an unknown type or a bad payload is dropped without failing the rest",
+        "tags": [
+          "report"
+        ]
+      }
+    },
+    "/api/sync/stream": {
+      "post": {
+        "operationId": "syncStream",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "Stream every change after the given acks as JSON lines. Each line is one SyncStreamLine",
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/trip-plan": {
+      "post": {
+        "operationId": "planTrip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripPlanResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "Plan a trip between two coordinates",
+        "tags": [
+          "tripPlan"
+        ]
+      }
+    },
+    "/api/version/supported": {
+      "get": {
+        "operationId": "getSupportedVersion",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-App-Platform",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-App-Version",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportedVersionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [],
+        "summary": "Get the minimum supported version that the server supports communicating with",
+        "tags": [
+          "version"
+        ]
+      }
+    }
+  }
 }

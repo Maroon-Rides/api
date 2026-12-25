@@ -68,17 +68,20 @@ func StopBackends() {
 	_ = pg.Stop(context.Background())
 }
 
-// Configure gives the calling spec its own migrated database and drops it when the spec ends.
-func Configure() *bun.DB {
+// CreateDatabase gives the calling spec the DSN of its own migrated database and drops it when the spec ends.
+func CreateDatabase() string {
 	name := fmt.Sprintf("test_%d_%d", ginkgo.GinkgoParallelProcess(), dbCount.Add(1))
-	bundb, err := db.Open(containers.CreateDatabase(adminDSN, name))
+	dsn := containers.CreateDatabase(adminDSN, name)
+	ginkgo.DeferCleanup(containers.DropDatabase, adminDSN, name)
+	return dsn
+}
+
+// Configure opens the calling spec's own database.
+func Configure() *bun.DB {
+	bundb, err := db.Open(CreateDatabase())
 	if err != nil {
 		panic(err)
 	}
-
-	ginkgo.DeferCleanup(func() {
-		_ = bundb.Close()
-		containers.DropDatabase(adminDSN, name)
-	})
+	ginkgo.DeferCleanup(func() { _ = bundb.Close() })
 	return bundb
 }

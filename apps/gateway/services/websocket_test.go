@@ -11,7 +11,6 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
-	"go.uber.org/fx/fxtest"
 
 	"github.com/MaroonRides/api/apps/gateway/dtos"
 	"github.com/MaroonRides/api/apps/gateway/metrics"
@@ -99,7 +98,7 @@ var _ = Describe("WebsocketService", Label("unit"), func() {
 		routeA, routeB = newV7(), newV7()
 		repo = &fakeSubscriptionRepo{shortNames: map[uuid.UUID]string{routeA: "01", routeB: "12"}}
 		registry = prometheus.NewRegistry()
-		svc = services.NewWebsocketService(fxtest.NewLifecycle(GinkgoT()), repo, metrics.NewWebsocketMetrics(registry))
+		svc = services.NewWebsocketService(repo, metrics.NewWebsocketMetrics(registry))
 	})
 
 	expectMetrics := func(expected string, names ...string) {
@@ -186,7 +185,7 @@ gateway_websocket_route_clients{route="01"} 1
 
 	It("serves other clients while a subscription is being stored", func() {
 		blocking := &blockingSubscriptionRepo{writing: make(chan struct{}), release: make(chan struct{})}
-		svc := services.NewWebsocketService(fxtest.NewLifecycle(GinkgoT()), blocking, metrics.NewWebsocketMetrics(prometheus.NewRegistry()))
+		svc := services.NewWebsocketService(blocking, metrics.NewWebsocketMetrics(prometheus.NewRegistry()))
 		first, second := &fakeClient{}, &fakeClient{}
 
 		subscribed := make(chan error)

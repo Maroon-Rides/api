@@ -4,17 +4,14 @@ package db
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
-	"os"
-	"strconv"
 	"time"
 
+	"github.com/bwees/gusset"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
-	"go.uber.org/fx"
 
 	"github.com/MaroonRides/api/internal/db/migrations"
 	"github.com/MaroonRides/api/internal/db/model"
@@ -22,74 +19,36 @@ import (
 	"github.com/MaroonRides/api/internal/db/sync"
 )
 
-const (
-	envDatabaseURL      = "DATABASE_URL"
-	envDatabaseMaxConns = "DATABASE_MAX_CONNS"
+const connMaxIdleTime = 5 * time.Minute
 
+type Config struct {
+	URL gusset.Secret `env:"URL,required"`
 	// Every replica of every app opens up to this many, and together they must stay under the server's max_connections.
-	defaultMaxConns = 20
-	connMaxIdleTime = 5 * time.Minute
-)
+	MaxConns int `env:"MAX_CONNS" envDefault:"20" minimum:"1"`
+}
 
-var ErrDatabaseURLNotSet = errors.New(envDatabaseURL + " is not set")
-
-var Module = fx.Provide(New)
-
-// Migrated is a dependency for anything that must start after the schema is up to date.
-type Migrated struct{}
-
-// MigrateOnStart is opt-in so only one app owns schema changes.
-var MigrateOnStart = fx.Provide(func(lc fx.Lifecycle, bundb *bun.DB) Migrated {
-	lc.Append(fx.Hook{
-		OnStart: func(ctx context.Context) error {
-			return Migrate(ctx, bundb)
-		},
-	})
-	return Migrated{}
-})
-
-func New(lc fx.Lifecycle) (*bun.DB, error) {
-	dsn := os.Getenv(envDatabaseURL)
-	if dsn == "" {
-		return nil, ErrDatabaseURLNotSet
-	}
-
-	maxConns, err := maxConnsFromEnv()
+func New(c Config) (*bun.DB, error) {
+	bundb, err := Open(c.URL.Reveal())
 	if err != nil {
 		return nil, err
 	}
-
-	bundb, err := Open(dsn)
-	if err != nil {
-		return nil, err
-	}
-	bundb.SetMaxOpenConns(maxConns)
-	bundb.SetMaxIdleConns(maxConns)
+	bundb.SetMaxOpenConns(c.MaxConns)
+	bundb.SetMaxIdleConns(c.MaxConns)
 	bundb.SetConnMaxIdleTime(connMaxIdleTime)
-
-	lc.Append(fx.Hook{
-		OnStart: func(ctx context.Context) error {
-			return bundb.PingContext(ctx)
-		},
-		OnStop: func(ctx context.Context) error {
-			return bundb.Close()
-		},
-	})
-
 	return bundb, nil
 }
 
-func maxConnsFromEnv() (int, error) {
-	raw := os.Getenv(envDatabaseMaxConns)
-	if raw == "" {
-		return defaultMaxConns, nil
-	}
+// Migrator is opt-in so only one app owns schema changes.
+type Migrator struct {
+	db *bun.DB
+}
 
-	maxConns, err := strconv.Atoi(raw)
-	if err != nil || maxConns < 1 {
-		return 0, fmt.Errorf("%s must be a positive integer, got %q", envDatabaseMaxConns, raw)
-	}
-	return maxConns, nil
+func NewMigrator(db *bun.DB) *Migrator {
+	return &Migrator{db: db}
+}
+
+func (m *Migrator) Migrate(ctx context.Context) error {
+	return Migrate(ctx, m.db)
 }
 
 func Open(dsn string) (*bun.DB, error) {

@@ -1,4 +1,4 @@
-package controllers
+package gateway
 
 import (
 	"bufio"
@@ -11,18 +11,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-fuego/fuego"
+	"github.com/bwees/gusset/gussettest"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/uptrace/bun"
 
 	"github.com/MaroonRides/api/apps/gateway/controllers"
 	"github.com/MaroonRides/api/apps/gateway/dtos"
-	"github.com/MaroonRides/api/apps/gateway/metrics"
 	"github.com/MaroonRides/api/apps/gateway/repositories"
-	"github.com/MaroonRides/api/apps/gateway/services"
 	"github.com/MaroonRides/api/test"
 )
 
@@ -47,26 +44,21 @@ func readLines(body io.Reader) []wireLine {
 
 var _ = Describe("SyncController", Label("medium", "controller"), func() {
 	var bundb *bun.DB
-	var handler http.Handler
+	var app *gussettest.App
 
 	postWith := func(body string, header http.Header) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, streamPath, strings.NewReader(body))
 		req.Header = header
 		req.Header.Set("Content-Type", "application/json")
-		res := httptest.NewRecorder()
-		handler.ServeHTTP(res, req)
-		return res
+		return app.Visitor().Send(req)
 	}
 	post := func(body string) *httptest.ResponseRecorder {
 		return postWith(body, http.Header{})
 	}
 
 	BeforeEach(func() {
-		bundb = test.Configure()
-		server := fuego.NewServer()
-		controller := controllers.NewSyncController(services.NewSyncService(repositories.NewSyncRepository(bundb), metrics.NewSyncMetrics(prometheus.NewRegistry())))
-		controller.Register(fuego.Group(server, "/api"))
-		handler = server.Mux
+		app = startGateway()
+		bundb = app.Get[*bun.DB]()
 	})
 
 	It("streams JSON lines", func() {
@@ -104,7 +96,7 @@ var _ = Describe("SyncController", Label("medium", "controller"), func() {
 	It("rejects both versions of routes in one request", func() {
 		res := post(`{"protocol":1,"types":["RoutesV1","RoutesV2"],"acks":[]}`)
 
-		Expect(res.Code).To(Equal(http.StatusBadRequest), res.Body.String())
+		Expect(res.Code).To(Equal(http.StatusUnprocessableEntity), res.Body.String())
 	})
 
 	It("streams the timetables of every route", func() {
@@ -125,7 +117,7 @@ var _ = Describe("SyncController", Label("medium", "controller"), func() {
 	It("rejects an ack from before scopes were removed", func() {
 		res := post(fmt.Sprintf(`{"protocol":1,"types":["TimetablesV1"],"acks":["TimetableV1:%s|%s"]}`, uuid.New(), uuid.Must(uuid.NewV7())))
 
-		Expect(res.Code).To(Equal(http.StatusBadRequest), res.Body.String())
+		Expect(res.Code).To(Equal(http.StatusUnprocessableEntity), res.Body.String())
 	})
 
 	Describe("compression", func() {

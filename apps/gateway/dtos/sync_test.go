@@ -14,10 +14,10 @@ import (
 
 var _ = Describe("SyncPayloads", Label("unit"), func() {
 	It("has exactly one payload per entity type", func() {
-		entities := dtos.SyncEntityType("").EnumValues()
+		entities := dtos.SyncEntityType("").Values()
 
 		for _, value := range entities {
-			Expect(dtos.SyncPayloads).To(HaveKey(value.(dtos.SyncEntityType)))
+			Expect(dtos.SyncPayloads).To(HaveKey(value))
 		}
 		Expect(dtos.SyncPayloads).To(HaveLen(len(entities)))
 	})
@@ -44,10 +44,10 @@ var _ = Describe("sync payloads", Label("unit"), func() {
 
 var _ = Describe("ReportPayloads", Label("unit"), func() {
 	It("has exactly one payload per event type", func() {
-		eventTypes := dtos.ReportEventType("").EnumValues()
+		eventTypes := dtos.ReportEventType("").Values()
 
 		for _, value := range eventTypes {
-			Expect(dtos.ReportPayloads).To(HaveKey(value.(dtos.ReportEventType)))
+			Expect(dtos.ReportPayloads).To(HaveKey(value))
 		}
 		Expect(dtos.ReportPayloads).To(HaveLen(len(eventTypes)))
 	})

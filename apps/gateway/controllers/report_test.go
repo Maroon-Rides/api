@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 
-	"github.com/go-fuego/fuego"
+	"github.com/bwees/gusset/gussettest"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/prometheus/client_golang/prometheus"
@@ -18,31 +18,25 @@ import (
 )
 
 const (
+	reportsPath = "/api/reports"
+
 	syncFailuresMetric = "gateway_sync_failures_total"
 	reportEventsMetric = "gateway_report_events_total"
 )
 
 var _ = Describe("ReportController", Label("unit"), func() {
 	var (
-		handler  http.Handler
+		app      *gussettest.App
 		registry *prometheus.Registry
 	)
 
 	BeforeEach(func() {
-		registry = prometheus.NewRegistry()
-		server := fuego.NewServer()
-		svc := services.NewReportService(metrics.NewSyncMetrics(registry), metrics.NewReportMetrics(registry))
-		controllers.NewReportController(svc).Register(fuego.Group(server, "/api"))
-		handler = server.Mux
+		app = start(metrics.NewSyncMetrics, metrics.NewReportMetrics, services.NewReportService, controllers.NewReportController)
+		registry = app.Get[*prometheus.Registry]()
 	})
 
 	report := func(events ...string) *httptest.ResponseRecorder {
-		body := fmt.Sprintf(`{"events":[%s]}`, strings.Join(events, ","))
-		req := httptest.NewRequest(http.MethodPost, "/api/reports", strings.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		res := httptest.NewRecorder()
-		handler.ServeHTTP(res, req)
-		return res
+		return postJSON(app, reportsPath, fmt.Sprintf(`{"events":[%s]}`, strings.Join(events, ",")))
 	}
 
 	expectMetrics := func(expected string, names ...string) {
@@ -88,18 +82,19 @@ gateway_report_events_total{outcome="recorded",type="SyncFailedApplyV1"} 1
 `, reportEventsMetric)
 	})
 
-	DescribeTable("rejects bad requests",
-		func(body string) {
-			req := httptest.NewRequest(http.MethodPost, "/api/reports", strings.NewReader(body))
-			req.Header.Set("Content-Type", "application/json")
-			res := httptest.NewRecorder()
-			handler.ServeHTTP(res, req)
+	It("accepts null, which openapi.json allowed before gusset", func() {
+		Expect(postJSON(app, reportsPath, `{"events":null}`).Code).To(Equal(http.StatusNoContent))
+	})
 
-			Expect(res.Code).To(Equal(http.StatusBadRequest), res.Body.String())
+	DescribeTable("rejects bad requests",
+		func(body string, status int) {
+			res := postJSON(app, reportsPath, body)
+
+			Expect(res.Code).To(Equal(status), res.Body.String())
 			Expect(testutil.CollectAndCount(registry, reportEventsMetric)).To(BeZero())
 		},
-		Entry("too many events", fmt.Sprintf(`{"events":[%s]}`, strings.TrimSuffix(strings.Repeat(`{"type":"x","payload":{}},`, 51), ","))),
-		Entry("a malformed body", `{"events":`),
-		Entry("a body past the size limit", fmt.Sprintf(`{"events":[],"pad":"%s"}`, strings.Repeat("a", 256<<10))),
+		Entry("too many events", fmt.Sprintf(`{"events":[%s]}`, strings.TrimSuffix(strings.Repeat(`{"type":"x","payload":{}},`, 51), ",")), http.StatusUnprocessableEntity),
+		Entry("a malformed body", `{"events":`, http.StatusBadRequest),
+		Entry("a body past the size limit", fmt.Sprintf(`{"events":[],"pad":"%s"}`, strings.Repeat("a", 256<<10)), http.StatusRequestEntityTooLarge),
 	)
 })

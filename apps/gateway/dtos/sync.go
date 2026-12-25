@@ -22,7 +22,9 @@ var SyncRequestTypes = struct {
 	TimetablesV1:      "TimetablesV1",
 }
 
-func (SyncRequestType) EnumValues() []any { return enum.Values(SyncRequestTypes) }
+func (SyncRequestType) Values() []SyncRequestType {
+	return enum.Values[SyncRequestType](SyncRequestTypes)
+}
 
 type SyncEntityType string
 
@@ -64,7 +66,7 @@ var SyncEntityTypes = struct {
 	SyncCompleteV1: "SyncCompleteV1",
 }
 
-func (SyncEntityType) EnumValues() []any { return enum.Values(SyncEntityTypes) }
+func (SyncEntityType) Values() []SyncEntityType { return enum.Values[SyncEntityType](SyncEntityTypes) }
 
 // SyncProtocolVersion names the control lines and ack rules a client understands.
 type SyncProtocolVersion int
@@ -75,12 +77,14 @@ var SyncProtocolVersions = struct {
 	V1: 1,
 }
 
-func (SyncProtocolVersion) EnumValues() []any { return enum.Values(SyncProtocolVersions) }
+func (SyncProtocolVersion) Values() []SyncProtocolVersion {
+	return enum.Values[SyncProtocolVersion](SyncProtocolVersions)
+}
 
 type SyncRequest struct {
 	Protocol SyncProtocolVersion `json:"protocol"`
-	Types    []SyncRequestType   `json:"types"`
-	Acks     []string            `json:"acks"`
+	Types    []SyncRequestType   `json:"types" nullable:"true"`
+	Acks     []string            `json:"acks,omitzero" nullable:"true"`
 }
 
 type SyncStreamLine struct {

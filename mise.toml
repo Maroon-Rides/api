@@ -21,6 +21,11 @@ run = "atlas migrate hash --env local"
 description = "Apply migrations, then reconcile the sync triggers"
 run = "go run ./apps/migrate"
 
+[tasks.openapi]
+description = "Write openapi.json from the routes of the gateway"
+env = { DATABASE_URL = "postgres://unused" }
+run = "go run ./apps/gateway openapi > openapi.json"
+
 [tasks.test]
 description = "Run every spec; the medium suites need Docker"
 run = "ginkgo -p -r"

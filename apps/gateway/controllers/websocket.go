@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/go-fuego/fuego"
+	"github.com/bwees/gusset/web"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 
@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	websocketRoute = "/ws"
+	websocketRoute = "GET /api/ws"
 
 	// A client that sends nothing, not even a ping, for this long is dropped.
 	clientIdleTimeout  = 60 * time.Second
@@ -103,8 +103,8 @@ func allowAnyOrigin(*http.Request) bool {
 	return true
 }
 
-func (c *WebsocketController) Register(api *fuego.Server) {
-	fuego.Handle(api, websocketRoute, http.HandlerFunc(c.serve), fuego.OptionHide())
+func (c *WebsocketController) RegisterRoutes(r *web.Router) {
+	r.Handle(websocketRoute, http.HandlerFunc(c.serve), web.Route{Access: web.Public()})
 }
 
 func (c *WebsocketController) serve(w http.ResponseWriter, r *http.Request) {

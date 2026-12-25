@@ -26,8 +26,7 @@ func newV7() uuid.UUID {
 
 var _ = Describe("SyncStreams", Label("unit"), func() {
 	It("has a stream for every request type", func() {
-		for _, value := range dtos.SyncRequestType("").EnumValues() {
-			request := value.(dtos.SyncRequestType)
+		for _, request := range dtos.SyncRequestType("").Values() {
 			Expect(slices.ContainsFunc(services.SyncStreams, func(s services.SyncStream) bool {
 				return s.Request == request
 			})).To(BeTrue(), "%s has no stream", request)
@@ -52,8 +51,7 @@ var _ = Describe("SyncStreams", Label("unit"), func() {
 			control = append(control, p.Reset, p.Complete)
 		}
 
-		for _, value := range dtos.SyncEntityType("").EnumValues() {
-			entity := value.(dtos.SyncEntityType)
+		for _, entity := range dtos.SyncEntityType("").Values() {
 			if slices.Contains(control, entity) {
 				continue
 			}
@@ -80,10 +78,10 @@ var _ = Describe("SyncStreams", Label("unit"), func() {
 
 var _ = Describe("SyncProtocols", Label("unit"), func() {
 	It("defines every protocol version", func() {
-		for _, value := range dtos.SyncProtocolVersion(0).EnumValues() {
-			Expect(services.SyncProtocols).To(HaveKey(value.(dtos.SyncProtocolVersion)))
+		for _, value := range dtos.SyncProtocolVersion(0).Values() {
+			Expect(services.SyncProtocols).To(HaveKey(value))
 		}
-		Expect(services.SyncProtocols).To(HaveLen(len(dtos.SyncProtocolVersion(0).EnumValues())))
+		Expect(services.SyncProtocols).To(HaveLen(len(dtos.SyncProtocolVersion(0).Values())))
 	})
 
 	It("uses control types no stream produces", func() {

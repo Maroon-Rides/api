@@ -21,7 +21,9 @@ var ReportEventTypes = struct {
 	SyncFailedApplyV1:       "SyncFailedApplyV1",
 }
 
-func (ReportEventType) EnumValues() []any { return enum.Values(ReportEventTypes) }
+func (ReportEventType) Values() []ReportEventType {
+	return enum.Values[ReportEventType](ReportEventTypes)
+}
 
 // A payload never changes once shipped. A new field means a new version of the event.
 var ReportPayloads = map[ReportEventType]any{
@@ -31,7 +33,8 @@ var ReportPayloads = map[ReportEventType]any{
 }
 
 type ReportRequest struct {
-	Events []ReportEvent `json:"events"`
+	Events    []ReportEvent `json:"events" nullable:"true" maxItems:"50"`
+	UserAgent string        `header:"User-Agent"`
 }
 
 // Payload is decoded by the gateway once it knows the type.

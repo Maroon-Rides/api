@@ -1,11 +1,12 @@
 package controllers
 
 import (
-	"github.com/go-fuego/fuego"
+	"context"
+
+	"github.com/bwees/gusset/web"
 
 	"github.com/MaroonRides/api/apps/gateway/config"
 	"github.com/MaroonRides/api/apps/gateway/services"
-	"github.com/MaroonRides/api/apps/gateway/utils"
 )
 
 type VersionController struct {
@@ -16,11 +17,19 @@ func NewVersionController(sessions *services.SessionService) *VersionController 
 	return &VersionController{sessions: sessions}
 }
 
-func (c *VersionController) Register(api *fuego.Server) {
-	fuego.Get(api, "/version/supported", c.supportedVersion,
-		fuego.OptionOperationID("getSupportedVersion"),
-		fuego.OptionSummary("Get the minimum supported version that the server supports communicating with"),
-	)
+func (c *VersionController) RegisterRoutes(r *web.Router) {
+	r.Get("/version/supported", c.supportedVersion, web.Route{
+		Access:  web.Public(),
+		ID:      "getSupportedVersion",
+		Summary: "Get the minimum supported version that the server supports communicating with",
+	})
+}
+
+// A browser cannot set its user agent, so the app names itself in the two headers on every platform.
+type SupportedVersionRequest struct {
+	Platform string `header:"X-App-Platform"`
+	Version  string `header:"X-App-Version"`
+	Client   web.Client
 }
 
 type SupportedVersionResponse struct {
@@ -28,10 +37,7 @@ type SupportedVersionResponse struct {
 }
 
 // The app checks its version once per launch, so each call is one session.
-func (c *VersionController) supportedVersion(fc fuego.ContextNoBody) (SupportedVersionResponse, error) {
-	r := fc.Request()
-	c.sessions.Started(r.Header.Get(utils.AppPlatformHeader), r.Header.Get(utils.AppVersionHeader), r.UserAgent())
-	return SupportedVersionResponse{
-		Version: config.MinimumSupportedVersion,
-	}, nil
+func (c *VersionController) supportedVersion(_ context.Context, in SupportedVersionRequest) (SupportedVersionResponse, error) {
+	c.sessions.Started(in.Platform, in.Version, in.Client.UserAgent)
+	return SupportedVersionResponse{Version: config.MinimumSupportedVersion}, nil
 }

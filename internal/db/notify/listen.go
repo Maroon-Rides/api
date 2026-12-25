@@ -4,62 +4,18 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/uptrace/bun"
-	"go.uber.org/fx"
 )
-
-const listenRetryDelay = 5 * time.Second
 
 // Handlers maps a channel to the function that receives its payloads.
 type Handlers map[string]func(ctx context.Context, payload string) error
 
-// ListenOnStart holds one connection listening on every channel in handlers for the app's lifetime.
-func ListenOnStart(lc fx.Lifecycle, db *bun.DB, handlers Handlers) {
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-
-	lc.Append(fx.Hook{
-		OnStart: func(context.Context) error {
-			go func() {
-				defer close(done)
-				listenUntilDone(ctx, db, handlers)
-			}()
-			return nil
-		},
-		OnStop: func(stopCtx context.Context) error {
-			cancel()
-			select {
-			case <-done:
-				return nil
-			case <-stopCtx.Done():
-				return stopCtx.Err()
-			}
-		},
-	})
-}
-
-func listenUntilDone(ctx context.Context, db *bun.DB, handlers Handlers) {
-	for {
-		err := listen(ctx, db, handlers)
-		if ctx.Err() != nil {
-			return
-		}
-		slog.Error("Database listener stopped, retrying", "error", err)
-
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(listenRetryDelay):
-		}
-	}
-}
-
-func listen(ctx context.Context, db *bun.DB, handlers Handlers) error {
+// Listen holds one connection listening on every channel in handlers until ctx ends or the connection fails.
+func Listen(ctx context.Context, db *bun.DB, handlers Handlers) error {
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("acquire connection: %w", err)
