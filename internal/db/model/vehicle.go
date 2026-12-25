@@ -4,30 +4,37 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 type Vehicle struct {
-	bun.BaseModel `bun:"table:vehicle"`
+	ID       uuid.UUID `ant:"default=uuidv7()"`
+	SourceID string    `ant:"column=sourceId,unique"`
 
-	ID       uuid.UUID `bun:"id,type:uuid,pk,default:uuidv7()"`
-	SourceID string    `bun:"sourceId,notnull,unique"`
+	RouteID     uuid.UUID `ant:"column=routeId"`
+	DirectionID uuid.UUID `ant:"column=directionId"`
 
-	RouteID     uuid.UUID `bun:"routeId,type:uuid,notnull"`
-	DirectionID uuid.UUID `bun:"directionId,type:uuid,notnull"`
+	Name    string
+	Lat     float64
+	Lon     float64
+	Heading float64
+	Speed   float64
 
-	Name    string  `bun:"name,notnull"`
-	Lat     float64 `bun:"lat,notnull"`
-	Lon     float64 `bun:"lon,notnull"`
-	Heading float64 `bun:"heading,notnull"`
-	Speed   float64 `bun:"speed,notnull"`
+	Passengers int
+	Capacity   int
 
-	Passengers int `bun:"passengers,notnull"`
-	Capacity   int `bun:"capacity,notnull"`
+	Amenities List[string]
+	SeenAt    time.Time `ant:"column=seenAt,default=clock_timestamp()"`
 
-	Amenities []string  `bun:"amenities,notnull"`
-	SeenAt    time.Time `bun:"seenAt,notnull,default:clock_timestamp()"`
+	Route     *Route
+	Direction *Direction
+}
 
-	Route     *Route     `bun:"rel:belongs-to,join:routeId=id,on_delete:CASCADE"`
-	Direction *Direction `bun:"rel:belongs-to,join:directionId=id,on_delete:CASCADE"`
+var Vehicles = ant.Fields[Vehicle]()
+
+func (Vehicle) Configure(b *ant.ModelBuilder[Vehicle]) {
+	b.Table("vehicle")
+	b.Column(&Vehicles.Amenities).NotNull()
+	b.BelongsTo(&Vehicles.Route).OnDelete(ant.Cascade).NoIndex()
+	b.BelongsTo(&Vehicles.Direction).OnDelete(ant.Cascade).NoIndex()
 }

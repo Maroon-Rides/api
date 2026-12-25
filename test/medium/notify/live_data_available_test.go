@@ -5,7 +5,6 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"github.com/uptrace/bun"
 
 	"github.com/MaroonRides/api/internal/db/model"
 	"github.com/MaroonRides/api/internal/db/notify"
@@ -14,22 +13,22 @@ import (
 
 var _ = Describe("live data available triggers", Label("medium", "notify"), func() {
 	var (
-		bundb *bun.DB
-		net   test.Network
-		ctx   = context.Background()
+		database *model.DB
+		net      test.Network
+		ctx      = context.Background()
 	)
 
 	BeforeEach(func() {
-		bundb = test.Configure()
-		net = test.CreateNetwork(bundb, "a")
+		database = test.Configure()
+		net = test.CreateNetwork(database, "a")
 	})
 
 	markSynced := func() {
-		test.Exec(bundb, `UPDATE "route" SET "departuresSyncedAt" = NOW() WHERE "id" = ?`, net.Route.ID)
+		test.Exec(database, `UPDATE "route" SET "departuresSyncedAt" = NOW() WHERE "id" = ?`, net.Route.ID)
 	}
 
 	It("notifies on a route's first sync", func() {
-		l := listen(bundb, notify.LiveDataAvailableChannel)
+		l := listen(database, notify.LiveDataAvailableChannel)
 
 		markSynced()
 
@@ -37,8 +36,8 @@ var _ = Describe("live data available triggers", Label("medium", "notify"), func
 	})
 
 	It("notifies when stale departures become fresh", func() {
-		test.AgeDepartures(bundb, net.Route.ID, model.DeparturesFreshFor)
-		l := listen(bundb, notify.LiveDataAvailableChannel)
+		test.AgeDepartures(database, net.Route.ID, model.DeparturesFreshFor)
+		l := listen(database, notify.LiveDataAvailableChannel)
 
 		markSynced()
 
@@ -47,10 +46,10 @@ var _ = Describe("live data available triggers", Label("medium", "notify"), func
 
 	It("stays quiet when the departures were still fresh", func() {
 		markSynced()
-		l := listen(bundb, notify.LiveDataAvailableChannel)
+		l := listen(database, notify.LiveDataAvailableChannel)
 
 		markSynced()
-		test.Exec(bundb, `UPDATE "route" SET "longName" = 'Renamed' WHERE "id" = ?`, net.Route.ID)
+		test.Exec(database, `UPDATE "route" SET "longName" = 'Renamed' WHERE "id" = ?`, net.Route.ID)
 
 		Expect(l.payloads()).To(BeEmpty())
 	})
@@ -60,8 +59,8 @@ var _ = Describe("live data available triggers", Label("medium", "notify"), func
 
 		markSynced()
 
-		var route model.Route
-		Expect(bundb.NewSelect().Model(&route).Where(`"id" = ?`, net.Route.ID).Scan(ctx)).To(Succeed())
+		route, err := database.Routes.Find(ctx, net.Route.ID)
+		Expect(err).NotTo(HaveOccurred())
 		Expect(route.UpdateID).To(Equal(updateID))
 	})
 })

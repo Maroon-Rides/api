@@ -2,152 +2,130 @@ package repositories
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/MaroonRides/api/internal/db/model"
-	"github.com/MaroonRides/api/internal/db/sync"
 	"github.com/samber/lo"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 type RouteDataRepository struct {
-	db *bun.DB
+	db *model.DB
 }
 
-func NewRouteDataRepository(db *bun.DB) *RouteDataRepository {
+func NewRouteDataRepository(db *model.DB) *RouteDataRepository {
 	return &RouteDataRepository{db: db}
 }
 
 func (r *RouteDataRepository) GetActiveRoutes(ctx context.Context) ([]model.Route, error) {
-	var routes []model.Route
-	err := r.db.NewSelect().Model(&[]model.Route{}).Where("active = TRUE").Scan(ctx, &routes)
-
-	return routes, err
+	routes, err := r.db.Routes.Where(ant.Eq(&model.Routes.Active, true)).All(ctx)
+	return lo.FromSlicePtr(routes), err
 }
 
 func (r *RouteDataRepository) GetRoute(ctx context.Context, routeID uuid.UUID) (model.Route, error) {
-	var route model.Route
-	err := r.db.NewSelect().Model(&route).Where("? = ?", bun.Ident("id"), routeID).Scan(ctx)
-
-	return route, err
+	route, err := r.db.Routes.Find(ctx, routeID)
+	return lo.FromPtr(route), err
 }
 
 func (r *RouteDataRepository) GetDirections(ctx context.Context) ([]model.Direction, error) {
-	var directions []model.Direction
-	err := r.db.NewSelect().Model(&[]model.Direction{}).Scan(ctx, &directions)
-
-	return directions, err
+	directions, err := r.db.Directions.All(ctx)
+	return lo.FromSlicePtr(directions), err
 }
 
 type DirectionSourceIDs struct {
-	DirectionSourceID string `json:"directionSourceId"`
-	RouteSourceID     string `json:"routeSourceId"`
-}
-
-type stopDirectionSourceIDs struct {
-	StopSourceID string               `bun:"stopSourceId"`
-	Directions   []DirectionSourceIDs `bun:"directions,type:json"`
+	DirectionSourceID string
+	RouteSourceID     string
 }
 
 func (r *RouteDataRepository) GetStopDirectionSourceIDs(ctx context.Context) (map[string][]DirectionSourceIDs, error) {
-	var rows []stopDirectionSourceIDs
-	err := r.db.NewSelect().
-		TableExpr(`"stop" AS s`).
-		ColumnExpr(`s."sourceId" AS "stopSourceId"`).
-		ColumnExpr(`json_agg(json_build_object('directionSourceId', d."sourceId", 'routeSourceId', r."sourceId")) AS "directions"`).
-		Join(`JOIN "direction" AS d ON d."id" = s."directionId"`).
-		Join(`JOIN "route" AS r ON r."id" = d."routeId"`).
-		Where("r.active = TRUE").
-		GroupExpr(`s."sourceId"`).
-		Scan(ctx, &rows)
+	targets, err := r.departureTargets(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	return lo.SliceToMap(rows, func(row stopDirectionSourceIDs) (string, []DirectionSourceIDs) {
-		return row.StopSourceID, row.Directions
+	return lo.GroupByMap(targets, func(t DepartureTarget) (string, DirectionSourceIDs) {
+		return t.StopSourceID, DirectionSourceIDs{DirectionSourceID: t.DirectionSourceID, RouteSourceID: t.RouteSourceID}
 	}), nil
 }
 
 // DepartureTarget is one direction of a route serving a stop, with the ids on both sides of the bus API.
 type DepartureTarget struct {
-	StopID            uuid.UUID `bun:"stopId"`
-	StopSourceID      string    `bun:"stopSourceId"`
-	RouteID           uuid.UUID `bun:"routeId"`
-	RouteSourceID     string    `bun:"routeSourceId"`
-	DirectionID       uuid.UUID `bun:"directionId"`
-	DirectionSourceID string    `bun:"directionSourceId"`
+	StopID            uuid.UUID
+	StopSourceID      string
+	RouteID           uuid.UUID
+	RouteSourceID     string
+	DirectionID       uuid.UUID
+	DirectionSourceID string
 }
+
+var departureTargetFields = ant.Fields[DepartureTarget]()
 
 func (r *RouteDataRepository) GetDepartureTargets(ctx context.Context, routeIDs []uuid.UUID) ([]DepartureTarget, error) {
 	if len(routeIDs) == 0 {
 		return nil, nil
 	}
+	return r.departureTargets(ctx, ant.In(&model.Routes.ID, routeIDs...))
+}
 
-	var targets []DepartureTarget
-	err := r.db.NewSelect().
-		TableExpr(`"stop" AS s`).
-		ColumnExpr(`s."id" AS "stopId", s."sourceId" AS "stopSourceId"`).
-		ColumnExpr(`r."id" AS "routeId", r."sourceId" AS "routeSourceId"`).
-		ColumnExpr(`d."id" AS "directionId", d."sourceId" AS "directionSourceId"`).
-		Join(`JOIN "direction" AS d ON d."id" = s."directionId"`).
-		Join(`JOIN "route" AS r ON r."id" = d."routeId"`).
-		Where("r.active = TRUE").
-		Where(`r."id" IN (?)`, bun.In(routeIDs)).
-		Scan(ctx, &targets)
+// departureTargets reads the stops of the active routes that meet conds.
+func (r *RouteDataRepository) departureTargets(ctx context.Context, conds ...ant.Cond) ([]DepartureTarget, error) {
+	stops := r.db.Stops.
+		Join(&model.Stops.Direction).
+		Join(&model.Directions.Route).
+		Where(ant.Eq(&model.Routes.Active, true)).
+		Where(conds...)
 
-	return targets, err
+	return ant.Project[DepartureTarget](stops,
+		ant.Into(&departureTargetFields.StopID, &model.Stops.ID),
+		ant.Into(&departureTargetFields.StopSourceID, &model.Stops.SourceID),
+		ant.Into(&departureTargetFields.RouteID, &model.Routes.ID),
+		ant.Into(&departureTargetFields.RouteSourceID, &model.Routes.SourceID),
+		ant.Into(&departureTargetFields.DirectionID, &model.Directions.ID),
+		ant.Into(&departureTargetFields.DirectionSourceID, &model.Directions.SourceID),
+	).All(ctx)
+}
+
+// staleSubscription matches the subscriptions not refreshed within staleAfter, on the clock of the database.
+func staleSubscription(staleAfter time.Duration) ant.Cond {
+	return ant.Col(&model.LiveDataSubscriptions.LastUpdatedAt).
+		LtExpr(ant.SQL[time.Time]("NOW() - make_interval(secs => ?)", staleAfter.Seconds()))
 }
 
 // GetSubscribedRouteIDs leaves out subscriptions not refreshed within staleAfter.
 func (r *RouteDataRepository) GetSubscribedRouteIDs(ctx context.Context, staleAfter time.Duration) ([]uuid.UUID, error) {
-	var routeIDs []uuid.UUID
-	err := r.db.NewSelect().
-		Model((*model.LiveDataSubscription)(nil)).
-		ColumnExpr(`DISTINCT ?`, bun.Ident("routeId")).
-		Where(`? >= NOW() - make_interval(secs => ?)`, bun.Ident("lastUpdatedAt"), staleAfter.Seconds()).
-		Scan(ctx, &routeIDs)
-
-	return routeIDs, err
+	fresh := r.db.LiveDataSubscriptions.Where(ant.Not(staleSubscription(staleAfter)))
+	return ant.Pluck(ctx, fresh.Distinct(), &model.LiveDataSubscriptions.RouteID)
 }
 
 func (r *RouteDataRepository) DeleteStaleSubscriptions(ctx context.Context, staleAfter time.Duration) (int64, error) {
-	res, err := r.db.NewDelete().
-		Model((*model.LiveDataSubscription)(nil)).
-		Where(`? < NOW() - make_interval(secs => ?)`, bun.Ident("lastUpdatedAt"), staleAfter.Seconds()).
-		Exec(ctx)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return r.db.LiveDataSubscriptions.Where(staleSubscription(staleAfter)).Delete(ctx)
 }
 
 func (r *RouteDataRepository) MarkDeparturesSynced(ctx context.Context, routeIDs []uuid.UUID) error {
-	if len(routeIDs) == 0 {
-		return nil
-	}
-
-	_, err := r.db.NewUpdate().
-		Model((*model.Route)(nil)).
-		Set("? = NOW()", bun.Ident("departuresSyncedAt")).
-		Where("? IN (?)", bun.Ident("id"), bun.In(routeIDs)).
-		Exec(ctx)
+	_, err := r.db.Routes.
+		Where(ant.In(&model.Routes.ID, routeIDs...)).
+		Update(ctx, ant.SetExpr(&model.Routes.DeparturesSyncedAt, ant.SQL[*time.Time]("NOW()")))
 	return err
 }
 
 func (r *RouteDataRepository) UpsertRoutes(ctx context.Context, routes []model.Route) (map[string]model.Route, error) {
 	key := func(route model.Route) string { return route.SourceID }
 
-	err := upsertChanged(ctx, r.db, lo.UniqBy(routes, key), upsertSpec{
-		columns:  []string{"sourceId", "shortName", "longName", "lightColor", "darkColor", "isLoop"},
-		conflict: []string{"shortName"},
-		// A route in the feed takes the defaults of the last two columns, which make it active again.
-		update: []string{"sourceId", "longName", "lightColor", "darkColor", "isLoop", "active", "deactivatedAt"},
-	})
+	_, err := r.db.Routes.InsertMany(ctx, ant.Pointers(lo.UniqBy(routes, key)), ant.WithConflict(
+		ant.OnConflict(&model.Routes.ShortName).
+			DoUpdate(
+				ant.F(&model.Routes.SourceID),
+				ant.F(&model.Routes.LongName),
+				ant.F(&model.Routes.LightColor),
+				ant.F(&model.Routes.DarkColor),
+				ant.F(&model.Routes.IsLoop),
+			).
+			// A route in the feed is active again.
+			Set(ant.Set(&model.Routes.Active, true), ant.Set(&model.Routes.DeactivatedAt, nil)),
+	))
 	if err != nil {
 		return nil, err
 	}
@@ -167,13 +145,14 @@ func (r *RouteDataRepository) SyncDirections(ctx context.Context, routeIDs []uui
 
 	return syncAll(ctx, r.db, directions,
 		func(direction model.Direction) string { return direction.SourceID },
-		func(direction model.Direction) uuid.UUID { return direction.ID },
-		upsertSpec{
-			columns:  []string{"sourceId", "routeId", "destination", "sequence", "path"},
-			conflict: []string{"routeId", "destination"},
-			update:   []string{"sourceId", "sequence", "path"},
-		},
-		whereIn("routeId", routeIDs))
+		func(direction *model.Direction) *uuid.UUID { return &direction.ID },
+		ant.OnConflict(&model.Directions.RouteID).And(ant.F(&model.Directions.Destination)).
+			DoUpdate(
+				ant.F(&model.Directions.SourceID),
+				ant.F(&model.Directions.Sequence),
+				ant.F(&model.Directions.Path),
+			),
+		ant.In(&model.Directions.RouteID, routeIDs...))
 }
 
 // SyncStops replaces the stops of the given directions, leaving other directions untouched.
@@ -182,21 +161,17 @@ func (r *RouteDataRepository) SyncStops(ctx context.Context, directionIDs []uuid
 		return nil
 	}
 
-	for i := range stops {
-		if stops[i].Amenities == nil {
-			stops[i].Amenities = []string{}
-		}
-	}
-
 	_, err := syncAll(ctx, r.db, stops,
 		func(stop model.Stop) string { return StopKey(stop.DirectionID, stop.SourceID) },
-		func(stop model.Stop) uuid.UUID { return stop.ID },
-		upsertSpec{
-			columns:  []string{"directionId", "sourceId", "name", "lat", "lon", "amenities", "sequence"},
-			conflict: []string{"directionId", "sourceId"},
-			update:   []string{"name", "lat", "lon", "sequence"},
-		},
-		whereIn("directionId", directionIDs))
+		func(stop *model.Stop) *uuid.UUID { return &stop.ID },
+		ant.OnConflict(&model.Stops.DirectionID).And(ant.F(&model.Stops.SourceID)).
+			DoUpdate(
+				ant.F(&model.Stops.Name),
+				ant.F(&model.Stops.Lat),
+				ant.F(&model.Stops.Lon),
+				ant.F(&model.Stops.Sequence),
+			),
+		ant.In(&model.Stops.DirectionID, directionIDs...))
 
 	return err
 }
@@ -208,36 +183,29 @@ func StopKey(directionID uuid.UUID, sourceID string) string {
 
 // StopRef names a stop by the route short name and stop code that GTFS uses.
 type StopRef struct {
-	ID             uuid.UUID `bun:"id"`
-	RouteShortName string    `bun:"routeShortName"`
-	StopSourceID   string    `bun:"stopSourceId"`
-	IsTimepoint    bool      `bun:"isTimepoint"`
+	ID             uuid.UUID
+	RouteShortName string
+	StopSourceID   string
+	IsTimepoint    bool
 }
 
-func (r *RouteDataRepository) GetStopRefs(ctx context.Context) ([]StopRef, error) {
-	var refs []StopRef
-	err := r.db.NewSelect().
-		TableExpr(`"stop" AS s`).
-		ColumnExpr(`s."id", s."isTimepoint"`).
-		ColumnExpr(`r."shortName" AS "routeShortName", s."sourceId" AS "stopSourceId"`).
-		Join(`JOIN "direction" AS d ON d."id" = s."directionId"`).
-		Join(`JOIN "route" AS r ON r."id" = d."routeId"`).
-		Scan(ctx, &refs)
+var stopRefFields = ant.Fields[StopRef]()
 
-	return refs, err
+func (r *RouteDataRepository) GetStopRefs(ctx context.Context) ([]StopRef, error) {
+	stops := r.db.Stops.Join(&model.Stops.Direction).Join(&model.Directions.Route)
+
+	return ant.Project[StopRef](stops,
+		ant.Into(&stopRefFields.ID, &model.Stops.ID),
+		ant.Into(&stopRefFields.RouteShortName, &model.Routes.ShortName),
+		ant.Into(&stopRefFields.StopSourceID, &model.Stops.SourceID),
+		ant.Into(&stopRefFields.IsTimepoint, &model.Stops.IsTimepoint),
+	).All(ctx)
 }
 
 func (r *RouteDataRepository) SetTimepoints(ctx context.Context, stopIDs []uuid.UUID, isTimepoint bool) error {
-	if len(stopIDs) == 0 {
-		return nil
-	}
-
-	_, err := r.db.NewUpdate().
-		Model((*model.Stop)(nil)).
-		Set("? = ?", bun.Ident("isTimepoint"), isTimepoint).
-		Where("? IN (?)", bun.Ident("id"), bun.In(stopIDs)).
-		Exec(ctx)
-
+	_, err := r.db.Stops.
+		Where(ant.In(&model.Stops.ID, stopIDs...)).
+		Update(ctx, ant.Set(&model.Stops.IsTimepoint, isTimepoint))
 	return err
 }
 
@@ -247,22 +215,25 @@ func (r *RouteDataRepository) SyncVehicles(ctx context.Context, routeIDs []uuid.
 		return nil
 	}
 
-	for i := range vehicles {
-		if vehicles[i].Amenities == nil {
-			vehicles[i].Amenities = []string{}
-		}
-	}
-
 	_, err := syncAll(ctx, r.db, vehicles,
 		func(vehicle model.Vehicle) string { return vehicle.SourceID },
-		func(vehicle model.Vehicle) uuid.UUID { return vehicle.ID },
-		upsertSpec{
-			columns:  []string{"sourceId", "routeId", "directionId", "name", "lat", "lon", "heading", "speed", "passengers", "capacity", "amenities"},
-			conflict: []string{"sourceId"},
-			// seenAt takes its default, the current time, so a vehicle still in the feed always counts as changed.
-			update: []string{"routeId", "directionId", "name", "lat", "lon", "heading", "speed", "passengers", "capacity", "amenities", "seenAt"},
-		},
-		whereIn("routeId", routeIDs))
+		func(vehicle *model.Vehicle) *uuid.UUID { return &vehicle.ID },
+		ant.OnConflict(&model.Vehicles.SourceID).
+			DoUpdate(
+				ant.F(&model.Vehicles.RouteID),
+				ant.F(&model.Vehicles.DirectionID),
+				ant.F(&model.Vehicles.Name),
+				ant.F(&model.Vehicles.Lat),
+				ant.F(&model.Vehicles.Lon),
+				ant.F(&model.Vehicles.Heading),
+				ant.F(&model.Vehicles.Speed),
+				ant.F(&model.Vehicles.Passengers),
+				ant.F(&model.Vehicles.Capacity),
+				ant.F(&model.Vehicles.Amenities),
+			).
+			// A vehicle still in the feed is seen now, also when it did not move.
+			Set(ant.SetExpr(&model.Vehicles.SeenAt, ant.SQL[time.Time]("clock_timestamp()"))),
+		ant.In(&model.Vehicles.RouteID, routeIDs...))
 
 	return err
 }
@@ -271,64 +242,43 @@ func (r *RouteDataRepository) SyncVehicles(ctx context.Context, routeIDs []uuid.
 func (r *RouteDataRepository) SyncAlerts(ctx context.Context, alerts []model.Alert) (map[string]model.Alert, error) {
 	return syncAll(ctx, r.db, alerts,
 		func(alert model.Alert) string { return alert.SourceID },
-		func(alert model.Alert) uuid.UUID { return alert.ID },
-		upsertSpec{
-			columns:  []string{"sourceId", "title", "description", "timeRangeText", "dailyStartTime", "dailyEndTime", "startsAt", "endsAt"},
-			conflict: []string{"sourceId"},
-			update:   []string{"title", "description", "timeRangeText", "dailyStartTime", "dailyEndTime", "startsAt", "endsAt"},
-		})
+		func(alert *model.Alert) *uuid.UUID { return &alert.ID },
+		ant.OnConflict(&model.Alerts.SourceID).
+			DoUpdate(
+				ant.F(&model.Alerts.Title),
+				ant.F(&model.Alerts.Description),
+				ant.F(&model.Alerts.TimeRangeText),
+				ant.F(&model.Alerts.DailyStartTime),
+				ant.F(&model.Alerts.DailyEndTime),
+				ant.F(&model.Alerts.StartsAt),
+				ant.F(&model.Alerts.EndsAt),
+			))
 }
 
 // SyncAlertDirections replaces every stored alert direction with the given set.
 func (r *RouteDataRepository) SyncAlertDirections(ctx context.Context, alertDirections []model.AlertDirection) error {
 	_, err := syncAll(ctx, r.db, alertDirections,
 		func(ad model.AlertDirection) string { return ad.AlertID.String() + ad.DirectionID.String() },
-		func(ad model.AlertDirection) uuid.UUID { return ad.ID },
-		upsertSpec{
-			columns:  []string{"alertId", "directionId"},
-			conflict: []string{"alertId", "directionId"},
-		})
+		func(ad *model.AlertDirection) *uuid.UUID { return &ad.ID },
+		ant.OnConflict(&model.AlertDirections.AlertID).And(ant.F(&model.AlertDirections.DirectionID)).DoNothing())
 
 	return err
 }
 
 func (r *RouteDataRepository) GetStops(ctx context.Context) ([]model.Stop, error) {
-	var stops []model.Stop
-	err := r.db.NewSelect().Model(&stops).Scan(ctx)
-
-	return stops, err
-}
-
-type stopAmenities struct {
-	SourceID  string   `json:"sourceId"`
-	Amenities []string `json:"amenities"`
+	stops, err := r.db.Stops.All(ctx)
+	return lo.FromSlicePtr(stops), err
 }
 
 func (r *RouteDataRepository) UpdateStopAmenities(ctx context.Context, amenities map[string][]string) error {
-	if len(amenities) == 0 {
-		return nil
-	}
-
-	rows := lo.MapToSlice(amenities, func(sourceID string, names []string) stopAmenities {
-		if names == nil {
-			names = []string{}
-		}
-		return stopAmenities{SourceID: sourceID, Amenities: names}
-	})
-
-	payload, err := json.Marshal(rows)
+	stops, err := r.db.Stops.Where(ant.In(&model.Stops.SourceID, lo.Keys(amenities)...)).All(ctx)
 	if err != nil {
 		return err
 	}
-
-	_, err = r.db.NewUpdate().
-		Model((*model.Stop)(nil)).
-		TableExpr(`jsonb_to_recordset(?::jsonb) AS data("sourceId" text, "amenities" jsonb)`, string(payload)).
-		Set(`"amenities" = data."amenities"`).
-		Where(`"stop"."sourceId" = data."sourceId"`).
-		Where(sync.Changed([]string{"amenities"}, "?TableAlias", "data")).
-		Exec(ctx)
-
+	for _, stop := range stops {
+		stop.Amenities = amenities[stop.SourceID]
+	}
+	_, err = r.db.Stops.UpdateMany(ctx, stops, ant.F(&model.Stops.Amenities))
 	return err
 }
 
@@ -341,13 +291,13 @@ func (r *RouteDataRepository) SyncDepartures(ctx context.Context, stopIDs []uuid
 
 	_, err := syncAll(ctx, r.db, departures,
 		func(d model.Departure) string { return fmt.Sprint(d.StopID, d.ScheduledAt.UnixMicro()) },
-		func(d model.Departure) uuid.UUID { return d.ID },
-		upsertSpec{
-			columns:  []string{"routeId", "stopId", "scheduledAt", "estimatedAt", "isCancelled"},
-			conflict: []string{"stopId", "scheduledAt"},
-			update:   []string{"estimatedAt", "isCancelled"},
-		},
-		whereIn("stopId", stopIDs))
+		func(d *model.Departure) *uuid.UUID { return &d.ID },
+		ant.OnConflict(&model.Departures.StopID).And(ant.F(&model.Departures.ScheduledAt)).
+			DoUpdate(
+				ant.F(&model.Departures.EstimatedAt),
+				ant.F(&model.Departures.IsCancelled),
+			),
+		ant.In(&model.Departures.StopID, stopIDs...))
 
 	return err
 }
@@ -357,22 +307,20 @@ func (r *RouteDataRepository) DeactivateInactiveRoutes(ctx context.Context, acti
 		return nil
 	}
 
-	_, err := r.db.NewUpdate().
-		Model(&model.Route{}).
-		Set("active = false, ? = NOW()", bun.Ident("deactivatedAt")).
-		Where("? NOT IN (?)", bun.Ident("sourceId"), bun.In(activeRoutes)).
-		Where("active = TRUE").
-		Exec(ctx)
-
+	_, err := r.db.Routes.
+		Where(ant.NotIn(&model.Routes.SourceID, activeRoutes...), ant.Eq(&model.Routes.Active, true)).
+		Update(ctx,
+			ant.Set(&model.Routes.Active, false),
+			ant.SetExpr(&model.Routes.DeactivatedAt, ant.SQL[*time.Time]("NOW()")))
 	return err
 }
 
 func (r *RouteDataRepository) CleanupInactiveRoutes(ctx context.Context, inactiveDuration time.Duration) error {
-	_, err := r.db.NewDelete().
-		Model(&model.Route{}).
-		Where("active = false AND ? < ?", bun.Ident("deactivatedAt"), time.Now().Add(-inactiveDuration)).
-		Exec(ctx)
+	cutoff := time.Now().Add(-inactiveDuration)
 
+	_, err := r.db.Routes.
+		Where(ant.Eq(&model.Routes.Active, false), ant.Lt(&model.Routes.DeactivatedAt, &cutoff)).
+		Delete(ctx)
 	return err
 }
 
@@ -380,11 +328,8 @@ func (r *RouteDataRepository) CleanupSyncTombstones(ctx context.Context, inactiv
 	cutoff := time.Now().Add(-inactiveDuration)
 
 	for _, table := range model.SyncTables {
-		_, err := r.db.NewDelete().
-			Model(table.AuditModel).
-			Where("? < ?", bun.Ident("deletedAt"), cutoff).
-			Exec(ctx)
-		if err != nil {
+		statement := fmt.Sprintf(`DELETE FROM %q WHERE "deletedAt" < ?`, table.Audit)
+		if _, err := ant.Raw[any](r.db, statement, cutoff).Exec(ctx); err != nil {
 			return fmt.Errorf("cleanup %s: %w", table.Audit, err)
 		}
 	}

@@ -1,0 +1,966 @@
+{
+  "format": 1,
+  "dialect": "postgres",
+  "latest": "0002_unique_indexes",
+  "tables": [
+    {
+      "name": "alert",
+      "columns": [
+        {
+          "name": "updatedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updateId",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "sourceId",
+          "type": "character varying"
+        },
+        {
+          "name": "title",
+          "type": "character varying"
+        },
+        {
+          "name": "description",
+          "type": "character varying"
+        },
+        {
+          "name": "timeRangeText",
+          "type": "character varying"
+        },
+        {
+          "name": "dailyStartTime",
+          "type": "character varying"
+        },
+        {
+          "name": "dailyEndTime",
+          "type": "character varying"
+        },
+        {
+          "name": "startsAt",
+          "type": "timestamptz"
+        },
+        {
+          "name": "endsAt",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "primaryKey": {
+        "name": "alert_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "uniques": [
+        {
+          "name": "alert_sourceId_key",
+          "columns": [
+            "sourceId"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "alert_updateId_idx",
+          "parts": [
+            {
+              "column": "updateId"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "alert_audit",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "deletedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "alertId",
+          "type": "uuid"
+        }
+      ],
+      "primaryKey": {
+        "name": "alert_audit_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "alert_audit_deletedAt_idx",
+          "parts": [
+            {
+              "column": "deletedAt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "alert_direction",
+      "columns": [
+        {
+          "name": "updatedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updateId",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "alertId",
+          "type": "uuid"
+        },
+        {
+          "name": "directionId",
+          "type": "uuid"
+        }
+      ],
+      "primaryKey": {
+        "name": "alert_direction_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "alert_direction_updateId_idx",
+          "parts": [
+            {
+              "column": "updateId"
+            }
+          ]
+        },
+        {
+          "name": "alert_direction_uq",
+          "parts": [
+            {
+              "column": "alertId"
+            },
+            {
+              "column": "directionId"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "alert_direction_alertId_fkey",
+          "columns": [
+            "alertId"
+          ],
+          "refTable": "alert",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "alert_direction_directionId_fkey",
+          "columns": [
+            "directionId"
+          ],
+          "refTable": "direction",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "alert_direction_audit",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "deletedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "alertDirectionId",
+          "type": "uuid"
+        }
+      ],
+      "primaryKey": {
+        "name": "alert_direction_audit_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "alert_direction_audit_deletedAt_idx",
+          "parts": [
+            {
+              "column": "deletedAt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "departure",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "routeId",
+          "type": "uuid"
+        },
+        {
+          "name": "stopId",
+          "type": "uuid"
+        },
+        {
+          "name": "scheduledAt",
+          "type": "timestamptz"
+        },
+        {
+          "name": "estimatedAt",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "isCancelled",
+          "type": "boolean"
+        }
+      ],
+      "primaryKey": {
+        "name": "departure_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "departure_slot_uq",
+          "parts": [
+            {
+              "column": "stopId"
+            },
+            {
+              "column": "scheduledAt"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "departure_routeId_fkey",
+          "columns": [
+            "routeId"
+          ],
+          "refTable": "route",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "departure_stopId_fkey",
+          "columns": [
+            "stopId"
+          ],
+          "refTable": "stop",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "direction",
+      "columns": [
+        {
+          "name": "updatedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updateId",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "routeId",
+          "type": "uuid"
+        },
+        {
+          "name": "sourceId",
+          "type": "character varying"
+        },
+        {
+          "name": "destination",
+          "type": "character varying"
+        },
+        {
+          "name": "sequence",
+          "type": "bigint"
+        },
+        {
+          "name": "path",
+          "type": "character varying"
+        }
+      ],
+      "primaryKey": {
+        "name": "direction_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "uniques": [
+        {
+          "name": "direction_sourceId_key",
+          "columns": [
+            "sourceId"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "direction_route_destination_uq",
+          "parts": [
+            {
+              "column": "routeId"
+            },
+            {
+              "column": "destination"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "direction_updateId_idx",
+          "parts": [
+            {
+              "column": "updateId"
+            }
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "direction_routeId_fkey",
+          "columns": [
+            "routeId"
+          ],
+          "refTable": "route",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "direction_audit",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "deletedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "directionId",
+          "type": "uuid"
+        }
+      ],
+      "primaryKey": {
+        "name": "direction_audit_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "direction_audit_deletedAt_idx",
+          "parts": [
+            {
+              "column": "deletedAt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "live_data_subscriptions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "routeId",
+          "type": "uuid"
+        },
+        {
+          "name": "clientId",
+          "type": "uuid"
+        },
+        {
+          "name": "lastUpdatedAt",
+          "type": "timestamp",
+          "default": "CURRENT_TIMESTAMP"
+        }
+      ],
+      "primaryKey": {
+        "name": "live_data_subscriptions_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "route_client_uq",
+          "parts": [
+            {
+              "column": "routeId"
+            },
+            {
+              "column": "clientId"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "live_data_subscriptions_routeId_fkey",
+          "columns": [
+            "routeId"
+          ],
+          "refTable": "route",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "route",
+      "columns": [
+        {
+          "name": "updatedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updateId",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "sourceId",
+          "type": "character varying"
+        },
+        {
+          "name": "shortName",
+          "type": "character varying"
+        },
+        {
+          "name": "longName",
+          "type": "character varying"
+        },
+        {
+          "name": "lightColor",
+          "type": "character varying"
+        },
+        {
+          "name": "darkColor",
+          "type": "character varying"
+        },
+        {
+          "name": "isLoop",
+          "type": "boolean"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": "true"
+        },
+        {
+          "name": "deactivatedAt",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "departuresSyncedAt",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "primaryKey": {
+        "name": "route_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "uniques": [
+        {
+          "name": "route_shortName_key",
+          "columns": [
+            "shortName"
+          ]
+        },
+        {
+          "name": "route_sourceId_key",
+          "columns": [
+            "sourceId"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "route_updateId_idx",
+          "parts": [
+            {
+              "column": "updateId"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "route_audit",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "deletedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "routeId",
+          "type": "uuid"
+        }
+      ],
+      "primaryKey": {
+        "name": "route_audit_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "route_audit_deletedAt_idx",
+          "parts": [
+            {
+              "column": "deletedAt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "stop",
+      "columns": [
+        {
+          "name": "updatedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updateId",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "directionId",
+          "type": "uuid"
+        },
+        {
+          "name": "sourceId",
+          "type": "character varying"
+        },
+        {
+          "name": "name",
+          "type": "character varying"
+        },
+        {
+          "name": "lat",
+          "type": "double precision"
+        },
+        {
+          "name": "lon",
+          "type": "double precision"
+        },
+        {
+          "name": "amenities",
+          "type": "jsonb"
+        },
+        {
+          "name": "sequence",
+          "type": "bigint"
+        },
+        {
+          "name": "isTimepoint",
+          "type": "boolean",
+          "default": "false"
+        }
+      ],
+      "primaryKey": {
+        "name": "stop_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "stop_direction_source_uq",
+          "parts": [
+            {
+              "column": "directionId"
+            },
+            {
+              "column": "sourceId"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "stop_updateId_idx",
+          "parts": [
+            {
+              "column": "updateId"
+            }
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "stop_directionId_fkey",
+          "columns": [
+            "directionId"
+          ],
+          "refTable": "direction",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "stop_audit",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "deletedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "stopId",
+          "type": "uuid"
+        }
+      ],
+      "primaryKey": {
+        "name": "stop_audit_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "stop_audit_deletedAt_idx",
+          "parts": [
+            {
+              "column": "deletedAt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sync_metadata",
+      "columns": [
+        {
+          "name": "key",
+          "type": "character varying"
+        },
+        {
+          "name": "value",
+          "type": "uuid"
+        }
+      ],
+      "primaryKey": {
+        "name": "sync_metadata_pkey",
+        "columns": [
+          "key"
+        ]
+      }
+    },
+    {
+      "name": "timetable",
+      "columns": [
+        {
+          "name": "updatedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "updateId",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "stopId",
+          "type": "uuid"
+        },
+        {
+          "name": "serviceDate",
+          "type": "date"
+        },
+        {
+          "name": "departures",
+          "type": "timestamptz[]"
+        }
+      ],
+      "primaryKey": {
+        "name": "timetable_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "timetable_slot_uq",
+          "parts": [
+            {
+              "column": "stopId"
+            },
+            {
+              "column": "serviceDate"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "timetable_updateId_idx",
+          "parts": [
+            {
+              "column": "updateId"
+            }
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "timetable_stopId_fkey",
+          "columns": [
+            "stopId"
+          ],
+          "refTable": "stop",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    },
+    {
+      "name": "timetable_audit",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "deletedAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "timetableId",
+          "type": "uuid"
+        }
+      ],
+      "primaryKey": {
+        "name": "timetable_audit_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "indexes": [
+        {
+          "name": "timetable_audit_deletedAt_idx",
+          "parts": [
+            {
+              "column": "deletedAt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "vehicle",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "uuidv7()"
+        },
+        {
+          "name": "sourceId",
+          "type": "character varying"
+        },
+        {
+          "name": "routeId",
+          "type": "uuid"
+        },
+        {
+          "name": "directionId",
+          "type": "uuid"
+        },
+        {
+          "name": "name",
+          "type": "character varying"
+        },
+        {
+          "name": "lat",
+          "type": "double precision"
+        },
+        {
+          "name": "lon",
+          "type": "double precision"
+        },
+        {
+          "name": "heading",
+          "type": "double precision"
+        },
+        {
+          "name": "speed",
+          "type": "double precision"
+        },
+        {
+          "name": "passengers",
+          "type": "bigint"
+        },
+        {
+          "name": "capacity",
+          "type": "bigint"
+        },
+        {
+          "name": "amenities",
+          "type": "jsonb"
+        },
+        {
+          "name": "seenAt",
+          "type": "timestamptz",
+          "default": "clock_timestamp()"
+        }
+      ],
+      "primaryKey": {
+        "name": "vehicle_pkey",
+        "columns": [
+          "id"
+        ]
+      },
+      "uniques": [
+        {
+          "name": "vehicle_sourceId_key",
+          "columns": [
+            "sourceId"
+          ]
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "vehicle_directionId_fkey",
+          "columns": [
+            "directionId"
+          ],
+          "refTable": "direction",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        },
+        {
+          "name": "vehicle_routeId_fkey",
+          "columns": [
+            "routeId"
+          ],
+          "refTable": "route",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE"
+        }
+      ]
+    }
+  ]
+}

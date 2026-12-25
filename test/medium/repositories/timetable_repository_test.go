@@ -2,10 +2,12 @@ package repositories
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/skudra-go/ant"
 
 	requester "github.com/MaroonRides/api/apps/requester/repositories"
 	"github.com/MaroonRides/api/internal/db/model"
@@ -13,19 +15,35 @@ import (
 )
 
 var _ = Describe("TimetableRepository", Label("medium", "repository"), func() {
+	It("replaces the timetable of a service date that starts at local midnight", func() {
+		ctx := context.Background()
+		database := test.Configure()
+		repo := requester.NewTimetableRepository(database)
+		stored := test.CreateNetwork(database, "a").Timetable
+		serviceDate := time.Date(2026, 9, 27, 0, 0, 0, 0, time.FixedZone("CDT", -5*60*60))
+		departures := []time.Time{serviceDate.Add(8 * time.Hour)}
+
+		Expect(repo.SyncTimetables(ctx, serviceDate, []uuid.UUID{stored.StopID}, []model.Timetable{
+			{StopID: stored.StopID, ServiceDate: serviceDate, Departures: departures},
+		})).To(Succeed())
+
+		timetable, err := database.Timetables.Single(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(timetable.ID).To(Equal(stored.ID))
+		Expect(timetable.Departures).To(HaveExactElements(BeTemporally("==", departures[0])))
+	})
+
 	It("deletes past timetables without tombstones, and still records other deletes", func() {
 		ctx := context.Background()
-		bundb := test.Configure()
-		repo := requester.NewTimetableRepository(bundb)
-		past, removed := test.CreateNetwork(bundb, "a").Timetable, test.CreateNetwork(bundb, "b").Timetable
-		test.Exec(bundb, `UPDATE "timetable" SET "serviceDate" = "serviceDate" + 1 WHERE "id" = ?`, removed.ID)
+		database := test.Configure()
+		repo := requester.NewTimetableRepository(database)
+		past, removed := test.CreateNetwork(database, "a").Timetable, test.CreateNetwork(database, "b").Timetable
+		test.Exec(database, `UPDATE "timetable" SET "serviceDate" = "serviceDate" + 1 WHERE "id" = ?`, removed.ID)
 
 		Expect(repo.DeleteTimetablesBefore(ctx, past.ServiceDate.AddDate(0, 0, 1))).To(Succeed())
-		test.Exec(bundb, `DELETE FROM "timetable" WHERE "id" = ?`, removed.ID)
+		test.Exec(database, `DELETE FROM "timetable" WHERE "id" = ?`, removed.ID)
 
-		Expect(bundb.NewSelect().Model((*model.Timetable)(nil)).Count(ctx)).To(BeZero())
-		var tombstones []uuid.UUID
-		Expect(bundb.NewSelect().Model((*model.TimetableAudit)(nil)).Column("timetableId").Scan(ctx, &tombstones)).To(Succeed())
-		Expect(tombstones).To(Equal([]uuid.UUID{removed.ID}))
+		Expect(database.Timetables.Count(ctx)).To(BeZero())
+		Expect(ant.Pluck(ctx, database.TimetableAudits.Query(), &model.TimetableAudits.TimetableID)).To(Equal([]uuid.UUID{removed.ID}))
 	})
 })

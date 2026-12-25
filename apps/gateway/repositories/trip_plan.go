@@ -3,18 +3,18 @@ package repositories
 import (
 	"context"
 
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 
 	"github.com/MaroonRides/api/internal/busapi"
 	"github.com/MaroonRides/api/internal/db/model"
 )
 
 type TripPlanRepository struct {
-	db     *bun.DB
+	db     *model.DB
 	busapi *busapi.Client
 }
 
-func NewTripPlanRepository(db *bun.DB, client *busapi.Client) *TripPlanRepository {
+func NewTripPlanRepository(db *model.DB, client *busapi.Client) *TripPlanRepository {
 	return &TripPlanRepository{db: db, busapi: client}
 }
 
@@ -25,16 +25,13 @@ func (r *TripPlanRepository) GetTripPlan(ctx context.Context, query busapi.TripP
 // GetRouteStops returns the stops with one of codes on a route with one of routeShortNames,
 // with their direction and route loaded.
 func (r *TripPlanRepository) GetRouteStops(ctx context.Context, routeShortNames, codes []string) ([]model.Stop, error) {
-	stops := []model.Stop{}
-	if len(routeShortNames) == 0 || len(codes) == 0 {
-		return stops, nil
-	}
-	err := r.db.NewSelect().
-		Model(&stops).
-		Relation("Direction").
-		Relation("Direction.Route").
-		Where("? IN (?)", bun.Ident("direction__route.shortName"), bun.In(routeShortNames)).
-		Where("? IN (?)", bun.Ident("stop.sourceId"), bun.In(codes)).
-		Scan(ctx)
-	return stops, err
+	return r.db.Stops.
+		Join(&model.Stops.Direction).
+		Join(&model.Directions.Route).
+		Where(ant.In(&model.Routes.ShortName, routeShortNames...), ant.In(&model.Stops.SourceID, codes...)).
+		Select(func(stop *model.Stop, direction *model.Direction, route *model.Route) model.Stop {
+			stop.Direction, direction.Route = direction, route
+			return *stop
+		}).
+		All(ctx)
 }

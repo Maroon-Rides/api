@@ -64,7 +64,7 @@ var _ = Describe("SyncStreams", Label("unit"), func() {
 	It("follows the parent-before-child order of model.SyncTables", func() {
 		position := map[reflect.Type]int{}
 		for i, table := range model.SyncTables {
-			position[reflect.TypeOf(table.Model).Elem()] = i
+			position[table.Model] = i
 		}
 
 		var order []int

@@ -4,14 +4,15 @@ package db
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/bwees/gusset"
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/pressly/goose/v3"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/pgdialect"
+	"github.com/skudra-go/ant"
+	"github.com/skudra-go/ant/dialect/postgres"
+	"github.com/skudra-go/ant/migrate"
 
 	"github.com/MaroonRides/api/internal/db/migrations"
 	"github.com/MaroonRides/api/internal/db/model"
@@ -27,50 +28,53 @@ type Config struct {
 	MaxConns int `env:"MAX_CONNS" envDefault:"20" minimum:"1"`
 }
 
-func New(c Config) (*bun.DB, error) {
-	bundb, err := Open(c.URL.Reveal())
+func New(c Config) (*model.DB, error) {
+	database, err := Open(c.URL.Reveal())
 	if err != nil {
 		return nil, err
 	}
-	bundb.SetMaxOpenConns(c.MaxConns)
-	bundb.SetMaxIdleConns(c.MaxConns)
-	bundb.SetConnMaxIdleTime(connMaxIdleTime)
-	return bundb, nil
+	pool := database.DB()
+	pool.SetMaxOpenConns(c.MaxConns)
+	pool.SetMaxIdleConns(c.MaxConns)
+	pool.SetConnMaxIdleTime(connMaxIdleTime)
+	return database, nil
 }
 
 // Migrator is opt-in so only one app owns schema changes.
 type Migrator struct {
-	db *bun.DB
+	db  *model.DB
+	dsn string
 }
 
-func NewMigrator(db *bun.DB) *Migrator {
-	return &Migrator{db: db}
+func NewMigrator(c Config, db *model.DB) *Migrator {
+	return &Migrator{db: db, dsn: c.URL.Reveal()}
 }
 
 func (m *Migrator) Migrate(ctx context.Context) error {
-	return Migrate(ctx, m.db)
+	return Migrate(ctx, m.db, m.dsn)
 }
 
-func Open(dsn string) (*bun.DB, error) {
-	sqldb, err := sql.Open("pgx", dsn)
+func Open(dsn string) (*model.DB, error) {
+	pool, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	return bun.NewDB(sqldb, pgdialect.New()), nil
+	return ant.Wrap[model.DB](postgres.Dialect, pool, sync.Varchar)
 }
 
-// Migrate applies the goose migrations, then reconciles the trigger layer. The
-// triggers live outside the migrations because atlas OSS does not inspect them
-// -- a declarative round-trip would silently drop them.
-func Migrate(ctx context.Context, db *bun.DB) error {
-	goose.SetBaseFS(migrations.FS)
-	if err := goose.SetDialect("postgres"); err != nil {
-		return fmt.Errorf("set goose dialect: %w", err)
+// Migrate applies the migrations, then reconciles the triggers, which the models describe but ant does not write.
+func Migrate(ctx context.Context, db *model.DB, dsn string) error {
+	config := migrate.Config{FS: migrations.FS}
+	err := migrate.Up(ctx, db, config)
+	if errors.Is(err, migrate.ErrNotBaselined) {
+		err = adoptGooseDatabase(ctx, db, dsn, config)
 	}
-	if err := goose.UpContext(ctx, db.DB, "."); err != nil {
+	if err != nil {
 		return fmt.Errorf("apply migrations: %w", err)
 	}
-	if err := sync.Reconcile(ctx, db, model.SyncTables); err != nil {
+
+	err = db.Tx(ctx, func(tx *model.DB) error { return sync.Reconcile(ctx, tx, model.SyncTables) })
+	if err != nil {
 		return fmt.Errorf("reconcile sync triggers: %w", err)
 	}
 	if err := notify.Reconcile(ctx, db); err != nil {

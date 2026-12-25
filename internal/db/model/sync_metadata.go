@@ -2,7 +2,7 @@ package model
 
 import (
 	"github.com/google/uuid"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 type SyncMetadataKey string
@@ -17,8 +17,13 @@ var SyncMetadataKeys = struct {
 }
 
 type SyncMetadata struct {
-	bun.BaseModel `bun:"table:sync_metadata"`
+	Key   SyncMetadataKey
+	Value uuid.UUID
+}
 
-	Key   SyncMetadataKey `bun:"key,pk"`
-	Value uuid.UUID       `bun:"value,type:uuid,notnull"`
+var SyncMetadatas = ant.Fields[SyncMetadata]()
+
+func (SyncMetadata) Configure(b *ant.ModelBuilder[SyncMetadata]) {
+	b.Table("sync_metadata")
+	b.Key(&SyncMetadatas.Key)
 }

@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"github.com/uptrace/bun"
 
 	"github.com/MaroonRides/api/internal/db/model"
 	"github.com/MaroonRides/api/internal/db/notify"
@@ -22,9 +21,9 @@ type listener struct {
 	pg *pgx.Conn
 }
 
-func listen(bundb *bun.DB, channel string) *listener {
+func listen(database *model.DB, channel string) *listener {
 	ctx := context.Background()
-	conn, err := bundb.Conn(ctx)
+	conn, err := database.DB().Conn(ctx)
 	Expect(err).NotTo(HaveOccurred())
 	DeferCleanup(conn.Close)
 
@@ -56,14 +55,14 @@ func (l *listener) payloads() []string {
 
 var _ = Describe("route rows changed triggers", Label("medium", "notify"), func() {
 	var (
-		bundb *bun.DB
-		net   test.Network
-		ctx   = context.Background()
+		database *model.DB
+		net      test.Network
+		ctx      = context.Background()
 	)
 
 	BeforeEach(func() {
-		bundb = test.Configure()
-		net = test.CreateNetwork(bundb, "a")
+		database = test.Configure()
+		net = test.CreateNetwork(database, "a")
 	})
 
 	vehicle := func(sourceID string) *model.Vehicle {
@@ -77,39 +76,43 @@ var _ = Describe("route rows changed triggers", Label("medium", "notify"), func(
 	}
 
 	It("notifies a route's vehicle changes once per transaction", func() {
-		l := listen(bundb, notify.VehiclesChannel)
+		l := listen(database, notify.VehiclesChannel)
 
-		Expect(bundb.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-			for _, v := range []*model.Vehicle{vehicle("1"), vehicle("2")} {
-				if _, err := tx.NewInsert().Model(v).Exec(ctx); err != nil {
-					return err
-				}
-			}
-			return nil
+		Expect(database.Tx(ctx, func(tx *model.DB) error {
+			return tx.Vehicles.Insert(ctx, vehicle("1"), vehicle("2"))
 		})).To(Succeed())
 
 		Expect(l.payloads()).To(Equal([]string{net.Route.ID.String()}))
 	})
 
 	It("notifies when a route's vehicles are updated or deleted", func() {
-		test.Insert(bundb, vehicle("1"))
-		l := listen(bundb, notify.VehiclesChannel)
+		test.Insert(database, vehicle("1"))
+		l := listen(database, notify.VehiclesChannel)
 
-		test.Exec(bundb, `UPDATE "vehicle" SET "lat" = 1`)
-		test.Exec(bundb, `DELETE FROM "vehicle"`)
+		test.Exec(database, `UPDATE "vehicle" SET "lat" = 1`)
+		test.Exec(database, `DELETE FROM "vehicle"`)
 
 		Expect(l.payloads()).To(Equal([]string{net.Route.ID.String(), net.Route.ID.String()}))
 	})
 
 	It("notifies a route's departure changes", func() {
-		l := listen(bundb, notify.DeparturesChannel)
+		l := listen(database, notify.DeparturesChannel)
 
-		test.Insert(bundb, &model.Departure{
+		test.Insert(database, &model.Departure{
 			RouteID:     net.Route.ID,
 			StopID:      net.Stop.ID,
 			ScheduledAt: time.Date(2026, 9, 29, 14, 30, 0, 0, time.UTC),
 		})
 
 		Expect(l.payloads()).To(Equal([]string{net.Route.ID.String()}))
+	})
+
+	It("stays quiet when a write changes nothing", func() {
+		test.Insert(database, &model.Departure{RouteID: net.Route.ID, StopID: net.Stop.ID, ScheduledAt: time.Now()})
+		l := listen(database, notify.DeparturesChannel)
+
+		test.Exec(database, `UPDATE "departure" SET "isCancelled" = "isCancelled"`)
+
+		Expect(l.payloads()).To(BeEmpty())
 	})
 })

@@ -1,25 +1,20 @@
 [tools]
 go = "1.27"
-atlas = "latest"
 k6 = "latest"
 goreleaser = "2.16.0"
 "go:github.com/onsi/ginkgo/v2/ginkgo" = "2.33.0"
 
 [tasks."db:diff"]
-description = "Plan a migration from the bun models. Pass a name: mise run db:diff add_vehicles"
-run = "atlas migrate diff --env local"
+description = "Write a migration from the ant models. Pass a name: mise run db:diff add_vehicles"
+run = "go run ./internal/db/schema diff"
 
-[tasks."db:lint"]
-description = "Check the pending migrations for destructive or unsafe changes"
-run = "atlas migrate lint --env local --latest 1"
+[tasks."db:check"]
+description = "Fail if a model changed without a migration"
+run = "go run ./internal/db/schema check"
 
-[tasks."db:hash"]
-description = "Rewrite atlas.sum after editing a migration by hand"
-run = "atlas migrate hash --env local"
-
-[tasks."db:up"]
-description = "Apply migrations, then reconcile the sync triggers"
-run = "go run ./apps/migrate"
+[tasks."db:drift"]
+description = "Compare the database at DATABASE_URL with the models"
+run = "go run ./internal/db/schema drift"
 
 [tasks.openapi]
 description = "Write openapi.json from the routes of the gateway"

@@ -4,21 +4,28 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 )
 
 type Departure struct {
-	bun.BaseModel `bun:"table:departure"`
+	ID uuid.UUID `ant:"default=uuidv7()"`
 
-	ID uuid.UUID `bun:"id,type:uuid,pk,default:uuidv7()"`
+	RouteID     uuid.UUID `ant:"column=routeId"`
+	StopID      uuid.UUID `ant:"column=stopId"`
+	ScheduledAt time.Time `ant:"column=scheduledAt"`
 
-	RouteID     uuid.UUID `bun:"routeId,type:uuid,notnull"`
-	StopID      uuid.UUID `bun:"stopId,type:uuid,notnull,unique:departure_slot_uq"`
-	ScheduledAt time.Time `bun:"scheduledAt,notnull,unique:departure_slot_uq"`
+	EstimatedAt *time.Time `ant:"column=estimatedAt"`
+	IsCancelled bool       `ant:"column=isCancelled"`
 
-	EstimatedAt *time.Time `bun:"estimatedAt,nullzero"`
-	IsCancelled bool       `bun:"isCancelled,notnull"`
+	Route *Route
+	Stop  *Stop
+}
 
-	Route *Route `bun:"rel:belongs-to,join:routeId=id,on_delete:CASCADE"`
-	Stop  *Stop  `bun:"rel:belongs-to,join:stopId=id,on_delete:CASCADE"`
+var Departures = ant.Fields[Departure]()
+
+func (Departure) Configure(b *ant.ModelBuilder[Departure]) {
+	b.Table("departure")
+	b.Index(&Departures.StopID).And(&Departures.ScheduledAt).Unique().Name("departure_slot_uq")
+	b.BelongsTo(&Departures.Route).OnDelete(ant.Cascade).NoIndex()
+	b.BelongsTo(&Departures.Stop).OnDelete(ant.Cascade).NoIndex()
 }

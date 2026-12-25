@@ -90,7 +90,7 @@ func NewSyncStream[M, A sync.Row, U, D any](
 					return err
 				}
 			}
-			for row, err := range repositories.Upserts[M](ctx, repo, cursor[upserts], nowID) {
+			for row, err := range repositories.RowsBetween[M](ctx, repo, cursor[upserts], nowID) {
 				if err != nil {
 					return err
 				}
@@ -109,7 +109,7 @@ func deletesFor[A sync.Row](ctx context.Context, repo *repositories.SyncReposito
 	if upsertAck == uuid.Nil {
 		return repositories.NewestDelete[A](ctx, repo, nowID)
 	}
-	return repositories.Deletes[A](ctx, repo, newestID(upsertAck, deleteAck), nowID)
+	return repositories.RowsBetween[A](ctx, repo, newestID(upsertAck, deleteAck), nowID)
 }
 
 func newestID(a, b uuid.UUID) uuid.UUID {

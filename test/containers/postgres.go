@@ -103,7 +103,7 @@ func admin(adminDSN, statement string) {
 		panic(err)
 	}
 	defer conn.Close()
-	if _, err := conn.Exec(statement); err != nil {
+	if _, err := conn.DB().Exec(statement); err != nil {
 		panic(fmt.Errorf("%s: %w", statement, err))
 	}
 }

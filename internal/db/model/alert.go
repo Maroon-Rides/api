@@ -4,32 +4,38 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/uptrace/bun"
+	"github.com/skudra-go/ant"
 
 	"github.com/MaroonRides/api/internal/db/sync"
 )
 
 type Alert struct {
-	bun.BaseModel `bun:"table:alert"`
 	sync.Syncable
 
-	ID       uuid.UUID `bun:"id,type:uuid,pk,default:uuidv7()"`
-	SourceID string    `bun:"sourceId,notnull,unique" sync:"nosync"`
+	ID       uuid.UUID `ant:"default=uuidv7()"`
+	SourceID string    `ant:"column=sourceId,unique" sync:"nosync"`
 
-	Title       string `bun:"title,notnull"`
-	Description string `bun:"description,notnull"`
+	Title       string
+	Description string
 
-	TimeRangeText  string `bun:"timeRangeText,notnull"`
-	DailyStartTime string `bun:"dailyStartTime,notnull"`
-	DailyEndTime   string `bun:"dailyEndTime,notnull"`
+	TimeRangeText  string `ant:"column=timeRangeText"`
+	DailyStartTime string `ant:"column=dailyStartTime"`
+	DailyEndTime   string `ant:"column=dailyEndTime"`
 
-	StartsAt time.Time  `bun:"startsAt,notnull"`
-	EndsAt   *time.Time `bun:"endsAt,nullzero"`
+	StartsAt time.Time  `ant:"column=startsAt"`
+	EndsAt   *time.Time `ant:"column=endsAt"`
 }
+
+var Alerts = ant.Fields[Alert]()
+
+func (Alert) Configure(b *ant.ModelBuilder[Alert]) { b.Table("alert") }
 
 type AlertAudit struct {
-	bun.BaseModel `bun:"table:alert_audit"`
 	sync.Tombstone
 
-	AlertID uuid.UUID `bun:"alertId,type:uuid,notnull"`
+	AlertID uuid.UUID `ant:"column=alertId"`
 }
+
+var AlertAudits = ant.Fields[AlertAudit]()
+
+func (AlertAudit) Configure(b *ant.ModelBuilder[AlertAudit]) { b.Table("alert_audit") }
