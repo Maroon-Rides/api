@@ -92,3 +92,5 @@ type SyncStreamLine struct {
 	Ack  string         `json:"ack"`
 	Data any            `json:"data"`
 }
+
+func (SyncStreamLine) Variants() map[SyncEntityType]any { return SyncPayloads }

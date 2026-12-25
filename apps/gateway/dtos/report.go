@@ -43,6 +43,8 @@ type ReportEvent struct {
 	Payload json.RawMessage `json:"payload"`
 }
 
+func (ReportEvent) Variants() map[ReportEventType]any { return ReportPayloads }
+
 // Acks in every sync failure are the checkpoints the failed sync started from. None means the client's database was empty.
 
 type SyncFailedHTTPStatusV1 struct {

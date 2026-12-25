@@ -24,7 +24,7 @@ var _ = Describe("SyncController", Label("unit"), func() {
 			res := postJSON(app, "/api/sync/stream", body)
 
 			Expect(res.Code).To(Equal(status), res.Body.String())
-			Expect(res.Header().Get("Content-Type")).NotTo(ContainSubstring(controllers.JSONLinesContentType))
+			Expect(res.Header().Get("Content-Type")).NotTo(ContainSubstring("application/jsonl"))
 		},
 		Entry("an unknown protocol", `{"protocol":9,"types":["RoutesV1"],"acks":[]}`, http.StatusUnprocessableEntity),
 		Entry("an unknown type", `{"protocol":1,"types":["TripsV1"]}`, http.StatusUnprocessableEntity),

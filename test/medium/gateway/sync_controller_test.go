@@ -17,7 +17,6 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/uptrace/bun"
 
-	"github.com/MaroonRides/api/apps/gateway/controllers"
 	"github.com/MaroonRides/api/apps/gateway/dtos"
 	"github.com/MaroonRides/api/apps/gateway/repositories"
 	"github.com/MaroonRides/api/test"
@@ -68,7 +67,7 @@ var _ = Describe("SyncController", Label("medium", "controller"), func() {
 		res := post(`{"protocol":1,"types":["RoutesV1","StopsV1"],"acks":[]}`)
 
 		Expect(res.Code).To(Equal(http.StatusOK), res.Body.String())
-		Expect(res.Header().Get("Content-Type")).To(Equal(controllers.JSONLinesContentType))
+		Expect(res.Header().Get("Content-Type")).To(Equal("application/jsonl"))
 
 		lines := readLines(res.Body)
 		Expect(lines).To(HaveLen(3))
@@ -124,7 +123,7 @@ var _ = Describe("SyncController", Label("medium", "controller"), func() {
 		const routesAndStops = `{"protocol":1,"types":["RoutesV1","StopsV1"],"acks":[]}`
 		const networks = 20
 
-		// gzhttp leaves small bodies alone, so the stream needs enough rows to be worth compressing.
+		// gusset leaves small bodies alone, so the stream needs enough rows to be worth compressing.
 		BeforeEach(func() {
 			for i := range networks {
 				test.CreateNetwork(bundb, fmt.Sprintf("%02d", i))
@@ -157,6 +156,6 @@ var _ = Describe("SyncController", Label("medium", "controller"), func() {
 		res := post(`{"protocol":1,"types":["RoutesV1"]}`)
 
 		Expect(res.Code).To(Equal(http.StatusInternalServerError), res.Body.String())
-		Expect(res.Header().Get("Content-Type")).NotTo(Equal(controllers.JSONLinesContentType))
+		Expect(res.Header().Get("Content-Type")).NotTo(Equal("application/jsonl"))
 	})
 })

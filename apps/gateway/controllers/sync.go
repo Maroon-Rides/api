@@ -1,9 +1,7 @@
 package controllers
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"net/http"
 
 	"github.com/bwees/gusset/web"
@@ -11,8 +9,6 @@ import (
 	"github.com/MaroonRides/api/apps/gateway/dtos"
 	"github.com/MaroonRides/api/apps/gateway/services"
 )
-
-const JSONLinesContentType = "application/jsonlines+json"
 
 type SyncController struct {
 	svc *services.SyncService
@@ -31,17 +27,9 @@ func (c *SyncController) RegisterRoutes(r *web.Router) {
 	})
 }
 
-func (c *SyncController) stream(ctx context.Context, req dtos.SyncRequest) (web.File, error) {
+func (c *SyncController) stream(ctx context.Context, req dtos.SyncRequest) (web.Lines[dtos.SyncStreamLine], error) {
 	plan, err := c.svc.Plan(req)
-	if err != nil {
-		return web.File{}, err
-	}
-
-	// The whole response is read before any of it is written, so a slow client never holds a database connection.
-	var body bytes.Buffer
-	enc := json.NewEncoder(&body)
-	if err := c.svc.Stream(ctx, plan, func(line dtos.SyncStreamLine) error { return enc.Encode(line) }); err != nil {
-		return web.File{}, err
-	}
-	return web.File{Name: "sync.jsonl", Type: JSONLinesContentType, Content: web.Bytes(body.Bytes())}, nil
+	return web.Lines[dtos.SyncStreamLine]{Write: func(add func(dtos.SyncStreamLine) error) error {
+		return c.svc.Stream(ctx, plan, add)
+	}}, err
 }

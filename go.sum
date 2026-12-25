@@ -14,8 +14,8 @@ github.com/Microsoft/go-winio v0.6.2 h1:F2VQgta7ecxGYO8k3ZZz3RS8fVIXVxONVUPlNERo
 github.com/Microsoft/go-winio v0.6.2/go.mod h1:yd8OoFMLzJbo9gZq8j5qaps8bJ9aShtEA8Ipt1oGCvU=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
 github.com/beorn7/perks v1.0.1/go.mod h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw=
-github.com/bwees/gusset v0.3.1 h1:yTv/Boq1GTKJ6El4D+YyYWVj3bEJs4Iv6R6I2yqREUM=
-github.com/bwees/gusset v0.3.1/go.mod h1:0hIwQnX3JRPIA+zl942b64v/5Rgdjxl7IqXgo+pU/AA=
+github.com/bwees/gusset v0.3.2 h1:FN6B8K6oAiTDOUeDh8hrCtUbs/68uXNSvfqPuQLGRzM=
+github.com/bwees/gusset v0.3.2/go.mod h1:0hIwQnX3JRPIA+zl942b64v/5Rgdjxl7IqXgo+pU/AA=
 github.com/caarlos0/env/v11 v11.4.2 h1:fosEVW/SjFBBzATf+buI6vsAfOzXxPrchST/RNzmBWQ=
 github.com/caarlos0/env/v11 v11.4.2/go.mod h1:sH0CUPGS25jkIKlk2q4qs0c+C7y++K7W3crU70JVB/k=
 github.com/cenkalti/backoff/v4 v4.3.0 h1:MyRJ/UdXutAwSAT+s3wNd7MfTIcy71VQueUuFK343L8=

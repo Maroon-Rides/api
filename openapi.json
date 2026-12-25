@@ -1,7 +1,8 @@
 {
   "components": {
     "schemas": {
-      "AlertDeleteV1Line": {
+      "AlertDeleteV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -15,13 +16,14 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
-      "AlertDirectionDeleteV1Line": {
+      "AlertDirectionDeleteV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -35,13 +37,14 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
-      "AlertDirectionV1Line": {
+      "AlertDirectionV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -55,13 +58,14 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
-      "AlertV1Line": {
+      "AlertV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -75,13 +79,14 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
-      "DirectionDeleteV1Line": {
+      "DirectionDeleteV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -95,13 +100,14 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
-      "DirectionV1Line": {
+      "DirectionV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -115,9 +121,9 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
@@ -178,24 +184,24 @@
       "ReportEvent": {
         "discriminator": {
           "mapping": {
-            "SyncFailedApplyV1": "#/components/schemas/SyncFailedApplyV1Event",
-            "SyncFailedHTTPStatusV1": "#/components/schemas/SyncFailedHTTPStatusV1Event",
-            "SyncFailedInvalidLineV1": "#/components/schemas/SyncFailedInvalidLineV1Event"
+            "SyncFailedApplyV1": "#/components/schemas/SyncFailedApplyV1ReportEvent",
+            "SyncFailedHTTPStatusV1": "#/components/schemas/SyncFailedHTTPStatusV1ReportEvent",
+            "SyncFailedInvalidLineV1": "#/components/schemas/SyncFailedInvalidLineV1ReportEvent"
           },
           "propertyName": "type"
         },
         "oneOf": [
           {
-            "$ref": "#/components/schemas/SyncFailedApplyV1Event"
+            "$ref": "#/components/schemas/SyncFailedApplyV1ReportEvent"
           },
           {
-            "$ref": "#/components/schemas/SyncFailedHTTPStatusV1Event"
+            "$ref": "#/components/schemas/SyncFailedHTTPStatusV1ReportEvent"
           },
           {
-            "$ref": "#/components/schemas/SyncFailedInvalidLineV1Event"
+            "$ref": "#/components/schemas/SyncFailedInvalidLineV1ReportEvent"
           }
         ],
-        "x-type-enum": {
+        "x-union-type": {
           "$ref": "#/components/schemas/ReportEventType"
         }
       },
@@ -226,7 +232,8 @@
         ],
         "type": "object"
       },
-      "RouteDeleteV1Line": {
+      "RouteDeleteV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -240,13 +247,14 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
-      "RouteDeleteV2Line": {
+      "RouteDeleteV2SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -260,13 +268,14 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
-      "RouteV1Line": {
+      "RouteV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -280,13 +289,14 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
-      "RouteV2Line": {
+      "RouteV2SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -300,13 +310,14 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
-      "StopDeleteV1Line": {
+      "StopDeleteV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -320,13 +331,14 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
-      "StopV1Line": {
+      "StopV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -340,9 +352,9 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
@@ -447,24 +459,22 @@
         ],
         "type": "object"
       },
-      "SyncCompleteV1": {},
-      "SyncCompleteV1Line": {
+      "SyncCompleteV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
           },
-          "data": {
-            "$ref": "#/components/schemas/SyncCompleteV1"
-          },
+          "data": {},
           "type": {
             "const": "SyncCompleteV1",
             "type": "string"
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
@@ -552,7 +562,8 @@
         ],
         "type": "object"
       },
-      "SyncFailedApplyV1Event": {
+      "SyncFailedApplyV1ReportEvent": {
+        "additionalProperties": false,
         "properties": {
           "payload": {
             "$ref": "#/components/schemas/SyncFailedApplyV1"
@@ -563,8 +574,8 @@
           }
         },
         "required": [
-          "payload",
-          "type"
+          "type",
+          "payload"
         ],
         "type": "object"
       },
@@ -595,7 +606,8 @@
         ],
         "type": "object"
       },
-      "SyncFailedHTTPStatusV1Event": {
+      "SyncFailedHTTPStatusV1ReportEvent": {
+        "additionalProperties": false,
         "properties": {
           "payload": {
             "$ref": "#/components/schemas/SyncFailedHTTPStatusV1"
@@ -606,8 +618,8 @@
           }
         },
         "required": [
-          "payload",
-          "type"
+          "type",
+          "payload"
         ],
         "type": "object"
       },
@@ -633,7 +645,8 @@
         ],
         "type": "object"
       },
-      "SyncFailedInvalidLineV1Event": {
+      "SyncFailedInvalidLineV1ReportEvent": {
+        "additionalProperties": false,
         "properties": {
           "payload": {
             "$ref": "#/components/schemas/SyncFailedInvalidLineV1"
@@ -644,8 +657,8 @@
           }
         },
         "required": [
-          "payload",
-          "type"
+          "type",
+          "payload"
         ],
         "type": "object"
       },
@@ -653,10 +666,7 @@
         "enum": [
           1
         ],
-        "type": "integer",
-        "x-stream-line": {
-          "$ref": "#/components/schemas/SyncStreamLine"
-        }
+        "type": "integer"
       },
       "SyncRequest": {
         "additionalProperties": false,
@@ -701,24 +711,22 @@
         ],
         "type": "string"
       },
-      "SyncResetV1": {},
-      "SyncResetV1Line": {
+      "SyncResetV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
           },
-          "data": {
-            "$ref": "#/components/schemas/SyncResetV1"
-          },
+          "data": {},
           "type": {
             "const": "SyncResetV1",
             "type": "string"
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
@@ -866,76 +874,76 @@
       "SyncStreamLine": {
         "discriminator": {
           "mapping": {
-            "AlertDeleteV1": "#/components/schemas/AlertDeleteV1Line",
-            "AlertDirectionDeleteV1": "#/components/schemas/AlertDirectionDeleteV1Line",
-            "AlertDirectionV1": "#/components/schemas/AlertDirectionV1Line",
-            "AlertV1": "#/components/schemas/AlertV1Line",
-            "DirectionDeleteV1": "#/components/schemas/DirectionDeleteV1Line",
-            "DirectionV1": "#/components/schemas/DirectionV1Line",
-            "RouteDeleteV1": "#/components/schemas/RouteDeleteV1Line",
-            "RouteDeleteV2": "#/components/schemas/RouteDeleteV2Line",
-            "RouteV1": "#/components/schemas/RouteV1Line",
-            "RouteV2": "#/components/schemas/RouteV2Line",
-            "StopDeleteV1": "#/components/schemas/StopDeleteV1Line",
-            "StopV1": "#/components/schemas/StopV1Line",
-            "SyncCompleteV1": "#/components/schemas/SyncCompleteV1Line",
-            "SyncResetV1": "#/components/schemas/SyncResetV1Line",
-            "TimetableDeleteV1": "#/components/schemas/TimetableDeleteV1Line",
-            "TimetableV1": "#/components/schemas/TimetableV1Line"
+            "AlertDeleteV1": "#/components/schemas/AlertDeleteV1SyncStreamLine",
+            "AlertDirectionDeleteV1": "#/components/schemas/AlertDirectionDeleteV1SyncStreamLine",
+            "AlertDirectionV1": "#/components/schemas/AlertDirectionV1SyncStreamLine",
+            "AlertV1": "#/components/schemas/AlertV1SyncStreamLine",
+            "DirectionDeleteV1": "#/components/schemas/DirectionDeleteV1SyncStreamLine",
+            "DirectionV1": "#/components/schemas/DirectionV1SyncStreamLine",
+            "RouteDeleteV1": "#/components/schemas/RouteDeleteV1SyncStreamLine",
+            "RouteDeleteV2": "#/components/schemas/RouteDeleteV2SyncStreamLine",
+            "RouteV1": "#/components/schemas/RouteV1SyncStreamLine",
+            "RouteV2": "#/components/schemas/RouteV2SyncStreamLine",
+            "StopDeleteV1": "#/components/schemas/StopDeleteV1SyncStreamLine",
+            "StopV1": "#/components/schemas/StopV1SyncStreamLine",
+            "SyncCompleteV1": "#/components/schemas/SyncCompleteV1SyncStreamLine",
+            "SyncResetV1": "#/components/schemas/SyncResetV1SyncStreamLine",
+            "TimetableDeleteV1": "#/components/schemas/TimetableDeleteV1SyncStreamLine",
+            "TimetableV1": "#/components/schemas/TimetableV1SyncStreamLine"
           },
           "propertyName": "type"
         },
         "oneOf": [
           {
-            "$ref": "#/components/schemas/AlertDeleteV1Line"
+            "$ref": "#/components/schemas/AlertDeleteV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/AlertDirectionDeleteV1Line"
+            "$ref": "#/components/schemas/AlertDirectionDeleteV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/AlertDirectionV1Line"
+            "$ref": "#/components/schemas/AlertDirectionV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/AlertV1Line"
+            "$ref": "#/components/schemas/AlertV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/DirectionDeleteV1Line"
+            "$ref": "#/components/schemas/DirectionDeleteV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/DirectionV1Line"
+            "$ref": "#/components/schemas/DirectionV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/RouteDeleteV1Line"
+            "$ref": "#/components/schemas/RouteDeleteV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/RouteDeleteV2Line"
+            "$ref": "#/components/schemas/RouteDeleteV2SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/RouteV1Line"
+            "$ref": "#/components/schemas/RouteV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/RouteV2Line"
+            "$ref": "#/components/schemas/RouteV2SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/StopDeleteV1Line"
+            "$ref": "#/components/schemas/StopDeleteV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/StopV1Line"
+            "$ref": "#/components/schemas/StopV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/SyncCompleteV1Line"
+            "$ref": "#/components/schemas/SyncCompleteV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/SyncResetV1Line"
+            "$ref": "#/components/schemas/SyncResetV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/TimetableDeleteV1Line"
+            "$ref": "#/components/schemas/TimetableDeleteV1SyncStreamLine"
           },
           {
-            "$ref": "#/components/schemas/TimetableV1Line"
+            "$ref": "#/components/schemas/TimetableV1SyncStreamLine"
           }
         ],
-        "x-type-enum": {
+        "x-union-type": {
           "$ref": "#/components/schemas/SyncEntityType"
         }
       },
@@ -983,7 +991,8 @@
         ],
         "type": "object"
       },
-      "TimetableDeleteV1Line": {
+      "TimetableDeleteV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -997,13 +1006,14 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
-      "TimetableV1Line": {
+      "TimetableV1SyncStreamLine": {
+        "additionalProperties": false,
         "properties": {
           "ack": {
             "type": "string"
@@ -1017,9 +1027,9 @@
           }
         },
         "required": [
+          "type",
           "ack",
-          "data",
-          "type"
+          "data"
         ],
         "type": "object"
       },
@@ -1403,11 +1413,9 @@
         "responses": {
           "200": {
             "content": {
-              "application/octet-stream": {
+              "application/jsonl": {
                 "schema": {
-                  "contentMediaType": "application/octet-stream",
-                  "format": "binary",
-                  "type": "string"
+                  "$ref": "#/components/schemas/SyncStreamLine"
                 }
               }
             },
