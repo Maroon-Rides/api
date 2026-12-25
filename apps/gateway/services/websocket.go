@@ -7,15 +7,17 @@ import (
 	"maps"
 	"slices"
 	"sync"
-	"time"
 
+	"github.com/bwees/gusset"
 	"github.com/google/uuid"
-	"go.uber.org/fx"
 
 	"github.com/MaroonRides/api/apps/gateway/dtos"
 	"github.com/MaroonRides/api/apps/gateway/metrics"
 	"github.com/MaroonRides/api/internal/db/model"
 )
+
+// gusset waits 1s before the second attempt and 16s before the third, which is past the next refresh.
+const refreshAttempts = 2
 
 type LiveDataRepository interface {
 	RefreshLiveDataSubscriptions(ctx context.Context, clientID uuid.UUID, routeIDs []uuid.UUID) error
@@ -45,8 +47,8 @@ type WebsocketService struct {
 	refreshMu sync.Mutex
 }
 
-func NewWebsocketService(lc fx.Lifecycle, repo LiveDataRepository, metrics *metrics.WebsocketMetrics) *WebsocketService {
-	s := &WebsocketService{
+func NewWebsocketService(repo LiveDataRepository, metrics *metrics.WebsocketMetrics) *WebsocketService {
+	return &WebsocketService{
 		repo:         repo,
 		metrics:      metrics,
 		gatewayID:    uuid.Must(uuid.NewV7()),
@@ -54,20 +56,10 @@ func NewWebsocketService(lc fx.Lifecycle, repo LiveDataRepository, metrics *metr
 		clientRoutes: map[WebsocketClient]uuid.UUID{},
 		routeLabels:  map[uuid.UUID]string{},
 	}
+}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	lc.Append(fx.Hook{
-		OnStart: func(context.Context) error {
-			go s.refreshPeriodically(ctx)
-			return nil
-		},
-		OnStop: func(context.Context) error {
-			cancel()
-			return nil
-		},
-	})
-
-	return s
+func (s *WebsocketService) RegisterHandlers(h *gusset.Handlers) {
+	h.Every(model.LiveDataSubscriptionRefreshInterval, s.refreshSubscriptions, gusset.HandlerOptions{Attempts: refreshAttempts})
 }
 
 func (s *WebsocketService) ClientConnected(clientID uuid.UUID) {
@@ -274,30 +266,14 @@ func (s *WebsocketService) hasClients(routeID uuid.UUID) bool {
 	return len(s.routes[routeID]) > 0
 }
 
-func (s *WebsocketService) refreshPeriodically(ctx context.Context) {
-	ticker := time.NewTicker(model.LiveDataSubscriptionRefreshInterval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			s.refreshSubscriptions(ctx)
-		}
-	}
-}
-
 func (s *WebsocketService) refreshSubscriptions(ctx context.Context) error {
 	s.refreshMu.Lock()
 	defer s.refreshMu.Unlock()
 
-	err := s.repo.RefreshLiveDataSubscriptions(ctx, s.gatewayID, s.subscribedRoutes())
-	if err != nil {
-		slog.Error("Failed to refresh live data subscriptions", "gatewayId", s.gatewayID, "error", err)
+	if err := s.repo.RefreshLiveDataSubscriptions(ctx, s.gatewayID, s.subscribedRoutes()); err != nil {
+		return fmt.Errorf("refreshing live data subscriptions of gateway %s: %w", s.gatewayID, err)
 	}
-
-	return err
+	return nil
 }
 
 func (s *WebsocketService) subscribedRoutes() []uuid.UUID {

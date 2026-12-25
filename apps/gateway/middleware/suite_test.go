@@ -1,4 +1,4 @@
-package jobs
+package middleware_test
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-func TestJobs(t *testing.T) {
+func TestMiddleware(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Requester Jobs Suite")
+	RunSpecs(t, "Gateway Middleware Suite")
 }

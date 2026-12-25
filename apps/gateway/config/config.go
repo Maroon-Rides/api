@@ -1,18 +1,16 @@
 package config
 
-import "os"
+import (
+	"github.com/bwees/gusset/web"
 
-func env(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return fallback
+	"github.com/MaroonRides/api/internal/db"
+)
+
+type Config struct {
+	Web web.Config `envPrefix:"WEB_"`
+	DB  db.Config  `envPrefix:"DATABASE_"`
 }
 
-func Port() string {
-	return env("PORT", "3000")
-}
+const DefaultPort = 3000
 
 const MinimumSupportedVersion = "3.0.0"
-
-const HealthPath = "/healthz"

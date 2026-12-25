@@ -1,76 +1,21 @@
 package metrics
 
 import (
-	"net/http"
-	"strconv"
 	"time"
 
-	"github.com/felixge/httpsnoop"
-	"github.com/gorilla/websocket"
 	"github.com/prometheus/client_golang/prometheus"
-	"go.uber.org/fx"
-
-	"github.com/MaroonRides/api/apps/gateway/config"
 )
 
 const (
 	namespace = "gateway"
 
 	labelRoute   = "route"
-	labelStatus  = "status"
 	labelKind    = "kind"
 	labelCode    = "code"
 	labelStart   = "start"
 	labelType    = "type"
 	labelOutcome = "outcome"
-
-	// Requests that match no route share one label so stray paths cannot grow the series count.
-	unmatchedRoute = "unmatched"
 )
-
-var Module = fx.Provide(NewHTTPMetrics, NewWebsocketMetrics, NewSyncMetrics, NewReportMetrics, NewSessionMetrics)
-
-type HTTPMetrics struct {
-	requests *prometheus.CounterVec
-	duration *prometheus.HistogramVec
-}
-
-func NewHTTPMetrics(registry prometheus.Registerer) *HTTPMetrics {
-	m := &HTTPMetrics{
-		requests: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Namespace: namespace,
-			Name:      "http_requests_total",
-			Help:      "HTTP requests served, by route and status.",
-		}, []string{labelRoute, labelStatus}),
-		duration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Namespace: namespace,
-			Name:      "http_request_duration_seconds",
-			Help:      "Time to serve an HTTP request, by route.",
-			Buckets:   prometheus.DefBuckets,
-		}, []string{labelRoute}),
-	}
-	registry.MustRegister(m.requests, m.duration)
-	return m
-}
-
-// Middleware skips websocket upgrades, whose duration is the life of the connection, and health probes, which are not app traffic.
-func (m *HTTPMetrics) Middleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if websocket.IsWebSocketUpgrade(r) || r.URL.Path == config.HealthPath {
-			next.ServeHTTP(w, r)
-			return
-		}
-
-		captured := httpsnoop.CaptureMetrics(next, w, r)
-
-		route := r.Pattern
-		if route == "" {
-			route = unmatchedRoute
-		}
-		m.requests.WithLabelValues(route, strconv.Itoa(captured.Code)).Inc()
-		m.duration.WithLabelValues(route).Observe(captured.Duration.Seconds())
-	})
-}
 
 type WebsocketMetrics struct {
 	Clients            prometheus.Gauge

@@ -2,16 +2,17 @@ package services
 
 import (
 	"context"
-	"errors"
-	"fmt"
+	"log/slog"
 	"time"
+
+	"github.com/bwees/gusset/apperr"
 
 	"github.com/MaroonRides/api/apps/gateway/dtos"
 	"github.com/MaroonRides/api/internal/busapi"
 	"github.com/MaroonRides/api/internal/db/model"
 )
 
-var ErrTripPlannerUnavailable = errors.New("trip planner unavailable")
+var ErrTripPlannerUnavailable = apperr.New(apperr.KindUnavailable, "trip_planner_unavailable", "trip planner unavailable")
 
 var tripRouteOptions = map[dtos.TripPreference]busapi.RouteOption{
 	dtos.TripPreferences.Best:           busapi.RouteOptionBest,
@@ -36,7 +37,8 @@ func NewTripPlanService(source TripPlanSource) *TripPlanService {
 func (s *TripPlanService) Plan(ctx context.Context, req dtos.TripPlanRequest) (dtos.TripPlanResponse, error) {
 	plan, err := s.source.GetTripPlan(ctx, s.query(req))
 	if err != nil {
-		return dtos.TripPlanResponse{}, fmt.Errorf("%w: %w", ErrTripPlannerUnavailable, err)
+		slog.ErrorContext(ctx, "Failed to plan trip", "error", err)
+		return dtos.TripPlanResponse{}, ErrTripPlannerUnavailable
 	}
 
 	itineraries := newTripItineraries(plan, req.Origin)

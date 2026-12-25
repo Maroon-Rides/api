@@ -116,7 +116,7 @@ type SyncStopV1 struct {
 	Name        string    `json:"name"`
 	Lat         float64   `json:"lat"`
 	Lon         float64   `json:"lon"`
-	Amenities   []string  `json:"amenities"`
+	Amenities   []string  `json:"amenities" nullable:"true"`
 	Sequence    int       `json:"sequence"`
 	IsTimepoint bool      `json:"isTimepoint"`
 }
@@ -200,7 +200,7 @@ type SyncTimetableV1 struct {
 	ID          uuid.UUID   `json:"id"`
 	StopID      uuid.UUID   `json:"stopId"`
 	ServiceDate string      `json:"serviceDate" format:"date"`
-	Departures  []time.Time `json:"departures"`
+	Departures  []time.Time `json:"departures" nullable:"true"`
 }
 
 func NewSyncTimetableV1(t model.Timetable) SyncTimetableV1 {

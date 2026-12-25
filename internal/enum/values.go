@@ -2,12 +2,12 @@ package enum
 
 import "reflect"
 
-// Reflects a namespace struct so each enum lists its values exactly once and the OpenAPI generator needs no second hand-maintained list.
-func Values(namespace any) []any {
+// Reflects a namespace struct so each enum lists its values exactly once and gusset needs no second hand-maintained list.
+func Values[T any](namespace any) []T {
 	v := reflect.ValueOf(namespace)
-	out := make([]any, 0, v.NumField())
+	out := make([]T, 0, v.NumField())
 	for _, field := range v.Fields() {
-		out = append(out, field.Interface())
+		out = append(out, field.Interface().(T))
 	}
 	return out
 }

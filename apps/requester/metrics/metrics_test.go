@@ -1,8 +1,6 @@
 package metrics_test
 
 import (
-	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,24 +12,6 @@ import (
 
 	"github.com/MaroonRides/api/apps/requester/metrics"
 )
-
-var _ = Describe("JobMetrics", Label("unit"), func() {
-	It("counts runs by result and passes the error through", func() {
-		registry := prometheus.NewRegistry()
-		m := metrics.NewJobMetrics(registry)
-		failure := errors.New("boom")
-
-		Expect(m.Instrument("ok", func(context.Context) error { return nil })(context.Background())).To(Succeed())
-		Expect(m.Instrument("bad", func(context.Context) error { return failure })(context.Background())).To(MatchError(failure))
-
-		Expect(testutil.GatherAndCompare(registry, strings.NewReader(`
-# HELP requester_job_runs_total Scheduled job attempts, by job and result. A retried run counts once per attempt.
-# TYPE requester_job_runs_total counter
-requester_job_runs_total{job="bad",result="failure"} 1
-requester_job_runs_total{job="ok",result="success"} 1
-`), "requester_job_runs_total")).To(Succeed())
-	})
-})
 
 var _ = Describe("UpstreamMetrics", Label("unit"), func() {
 	var (

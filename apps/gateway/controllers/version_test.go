@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 
-	"github.com/go-fuego/fuego"
+	"github.com/bwees/gusset/gussettest"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/prometheus/client_golang/prometheus"
@@ -21,15 +21,13 @@ const appSessionsMetric = "gateway_app_sessions_total"
 
 var _ = Describe("VersionController", Label("unit"), func() {
 	var (
-		handler  http.Handler
+		app      *gussettest.App
 		registry *prometheus.Registry
 	)
 
 	BeforeEach(func() {
-		registry = prometheus.NewRegistry()
-		server := fuego.NewServer()
-		controllers.NewVersionController(services.NewSessionService(metrics.NewSessionMetrics(registry))).Register(fuego.Group(server, "/api"))
-		handler = server.Mux
+		app = start(metrics.NewSessionMetrics, services.NewSessionService, controllers.NewVersionController)
+		registry = app.Get[*prometheus.Registry]()
 	})
 
 	checkVersionWithHeaders := func(platform, version, userAgent string) {
@@ -37,8 +35,7 @@ var _ = Describe("VersionController", Label("unit"), func() {
 		req.Header.Set("X-App-Platform", platform)
 		req.Header.Set("X-App-Version", version)
 		req.Header.Set("User-Agent", userAgent)
-		res := httptest.NewRecorder()
-		handler.ServeHTTP(res, req)
+		res := app.Visitor().Send(req)
 		ExpectWithOffset(1, res.Code).To(Equal(http.StatusOK))
 	}
 

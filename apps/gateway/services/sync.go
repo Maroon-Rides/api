@@ -3,7 +3,6 @@ package services
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"iter"
 	"reflect"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bwees/gusset/apperr"
 	"github.com/google/uuid"
 
 	"github.com/MaroonRides/api/apps/gateway/dtos"
@@ -19,7 +19,7 @@ import (
 	"github.com/MaroonRides/api/internal/db/sync"
 )
 
-var ErrInvalidSyncRequest = errors.New("invalid sync request")
+var ErrInvalidSyncRequest = apperr.New(apperr.KindInvalid, "invalid_sync_request", "invalid sync request")
 
 const ackSeparator = "|"
 
@@ -172,7 +172,7 @@ func NewSyncService(repo *repositories.SyncRepository, metrics *metrics.SyncMetr
 func (s *SyncService) Plan(req dtos.SyncRequest) (SyncPlan, error) {
 	protocol, ok := SyncProtocols[req.Protocol]
 	if !ok {
-		return SyncPlan{}, fmt.Errorf("%w: unknown protocol %d", ErrInvalidSyncRequest, req.Protocol)
+		return SyncPlan{}, ErrInvalidSyncRequest.With("unknown protocol %d", req.Protocol)
 	}
 	streams, err := planStreams(req.Types)
 	if err != nil {
@@ -228,11 +228,11 @@ func (s *SyncService) Stream(ctx context.Context, plan SyncPlan, send SyncSender
 
 func planStreams(types []dtos.SyncRequestType) ([]SyncStream, error) {
 	if len(types) == 0 {
-		return nil, fmt.Errorf("%w: no types requested", ErrInvalidSyncRequest)
+		return nil, ErrInvalidSyncRequest.With("no types requested")
 	}
 	for _, t := range types {
 		if !slices.ContainsFunc(SyncStreams, func(s SyncStream) bool { return s.Request == t }) {
-			return nil, fmt.Errorf("%w: unknown type %q", ErrInvalidSyncRequest, t)
+			return nil, ErrInvalidSyncRequest.With("unknown type %q", t)
 		}
 	}
 
@@ -243,7 +243,7 @@ func planStreams(types []dtos.SyncRequestType) ([]SyncStream, error) {
 	requested := map[reflect.Type]dtos.SyncRequestType{}
 	for _, s := range planned {
 		if other, ok := requested[s.Model]; ok {
-			return nil, fmt.Errorf("%w: %s and %s are versions of the same resource", ErrInvalidSyncRequest, other, s.Request)
+			return nil, ErrInvalidSyncRequest.With("%s and %s are versions of the same resource", other, s.Request)
 		}
 		requested[s.Model] = s.Request
 	}
@@ -266,17 +266,17 @@ func parseAcks(acks []string) (syncCursor, error) {
 func ParseAck(ack string) (dtos.SyncEntityType, uuid.UUID, error) {
 	rawEntity, rawID, ok := strings.Cut(ack, ackSeparator)
 	if !ok {
-		return "", uuid.Nil, fmt.Errorf("%w: ack %q has no %q", ErrInvalidSyncRequest, ack, ackSeparator)
+		return "", uuid.Nil, ErrInvalidSyncRequest.With("ack %q has no %q", ack, ackSeparator)
 	}
 
 	entity := dtos.SyncEntityType(rawEntity)
-	if !slices.Contains(dtos.SyncEntityType("").EnumValues(), any(entity)) {
-		return "", uuid.Nil, fmt.Errorf("%w: ack %q has unknown type", ErrInvalidSyncRequest, ack)
+	if !slices.Contains(dtos.SyncEntityType("").Values(), entity) {
+		return "", uuid.Nil, ErrInvalidSyncRequest.With("ack %q has unknown type", ack)
 	}
 
 	id, err := uuid.Parse(rawID)
 	if _, minted := sync.MintedAt(id); err != nil || !minted {
-		return "", uuid.Nil, fmt.Errorf("%w: ack %q does not end in a uuidv7", ErrInvalidSyncRequest, ack)
+		return "", uuid.Nil, ErrInvalidSyncRequest.With("ack %q does not end in a uuidv7", ack)
 	}
 	return entity, id, nil
 }

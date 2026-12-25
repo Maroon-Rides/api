@@ -18,7 +18,7 @@ var TripTimeKinds = struct {
 	ArriveBy: "arriveBy",
 }
 
-func (TripTimeKind) EnumValues() []any { return enum.Values(TripTimeKinds) }
+func (TripTimeKind) Values() []TripTimeKind { return enum.Values[TripTimeKind](TripTimeKinds) }
 
 type TripPreference string
 
@@ -32,7 +32,7 @@ var TripPreferences = struct {
 	LessWalking:    "lessWalking",
 }
 
-func (TripPreference) EnumValues() []any { return enum.Values(TripPreferences) }
+func (TripPreference) Values() []TripPreference { return enum.Values[TripPreference](TripPreferences) }
 
 type TripLegType string
 
@@ -46,13 +46,13 @@ var TripLegTypes = struct {
 	Wait: "wait",
 }
 
-func (TripLegType) EnumValues() []any { return enum.Values(TripLegTypes) }
+func (TripLegType) Values() []TripLegType { return enum.Values[TripLegType](TripLegTypes) }
 
 // TripEndpoint's Name is shown back in the plan, so pass what the user picked, like "My Location".
 type TripEndpoint struct {
-	Name string  `json:"name" validate:"required"`
-	Lat  float64 `json:"lat" validate:"latitude"`
-	Lon  float64 `json:"lon" validate:"longitude"`
+	Name string  `json:"name" minLength:"1"`
+	Lat  float64 `json:"lat" minimum:"-90" maximum:"90"`
+	Lon  float64 `json:"lon" minimum:"-180" maximum:"180"`
 }
 
 // Time defaults to now. TimeKind defaults to departAt and Preference to best.
@@ -60,8 +60,8 @@ type TripPlanRequest struct {
 	Origin      TripEndpoint   `json:"origin"`
 	Destination TripEndpoint   `json:"destination"`
 	Time        *time.Time     `json:"time,omitempty"`
-	TimeKind    TripTimeKind   `json:"timeKind,omitempty" validate:"omitempty,oneof=departAt arriveBy"`
-	Preference  TripPreference `json:"preference,omitempty" validate:"omitempty,oneof=best fewerTransfers lessWalking"`
+	TimeKind    TripTimeKind   `json:"timeKind,omitempty"`
+	Preference  TripPreference `json:"preference,omitempty"`
 }
 
 type TripPlanResponse struct {
