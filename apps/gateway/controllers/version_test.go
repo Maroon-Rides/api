@@ -43,6 +43,12 @@ var _ = Describe("VersionController", Label("unit"), func() {
 		checkVersionWithHeaders("", "", userAgent)
 	}
 
+	It("tells apps before 3.2.0 to update", func() {
+		res := app.Visitor().Send(httptest.NewRequest(http.MethodGet, "/api/version/supported", nil))
+
+		Expect(res.Body.String()).To(MatchJSON(`{"version":"3.2.0"}`))
+	})
+
 	It("counts a session from the platform and version headers, ahead of the user agent", func() {
 		checkVersionWithHeaders("web", "3.0.2", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")
 		checkVersionWithHeaders("android", "3.1.0", "Maroon Rides App (iOS) v3.0.0")

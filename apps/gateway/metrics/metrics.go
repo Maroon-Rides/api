@@ -18,25 +18,18 @@ const (
 )
 
 type WebsocketMetrics struct {
-	Clients            prometheus.Gauge
 	SubscribedRoutes   prometheus.Gauge
 	RouteClients       *prometheus.GaugeVec
 	RouteSubscriptions *prometheus.CounterVec
 	MessagesSent       prometheus.Counter
-	SendFailures       prometheus.Counter
 }
 
 func NewWebsocketMetrics(registry prometheus.Registerer) *WebsocketMetrics {
 	m := &WebsocketMetrics{
-		Clients: prometheus.NewGauge(prometheus.GaugeOpts{
-			Namespace: namespace,
-			Name:      "websocket_clients",
-			Help:      "Websocket clients connected.",
-		}),
 		SubscribedRoutes: prometheus.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,
 			Name:      "websocket_subscribed_routes",
-			Help:      "Routes with at least one websocket or Socket.IO client, at the last subscription refresh.",
+			Help:      "Routes with at least one websocket client, at the last subscription refresh.",
 		}),
 		RouteClients: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Namespace: namespace,
@@ -53,13 +46,8 @@ func NewWebsocketMetrics(registry prometheus.Registerer) *WebsocketMetrics {
 			Name:      "websocket_messages_sent_total",
 			Help:      "Live data messages queued for websocket clients.",
 		}),
-		SendFailures: prometheus.NewCounter(prometheus.CounterOpts{
-			Namespace: namespace,
-			Name:      "websocket_send_failures_total",
-			Help:      "Live data messages dropped because the client was closed or too slow.",
-		}),
 	}
-	registry.MustRegister(m.Clients, m.SubscribedRoutes, m.RouteClients, m.RouteSubscriptions, m.MessagesSent, m.SendFailures)
+	registry.MustRegister(m.SubscribedRoutes, m.RouteClients, m.RouteSubscriptions, m.MessagesSent)
 	return m
 }
 

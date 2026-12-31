@@ -31,15 +31,14 @@ var gateway = gusset.Module{
 			controllers.NewSyncController,
 			controllers.NewTripPlanController,
 			controllers.NewVersionController,
-			controllers.NewWebsocketController,
 			controllers.NewDatabaseListener,
 		},
 		Service: {
+			services.NewLiveDataService,
 			services.NewReportService,
 			services.NewSessionService,
 			services.NewSyncService,
 			services.NewTripPlanService,
-			services.NewWebsocketService,
 		},
 		Repository: {
 			repositories.NewBusAPIClient,

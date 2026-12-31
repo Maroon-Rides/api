@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/bwees/gusset"
 	"github.com/bwees/gusset/apperr"
@@ -31,6 +32,7 @@ type liveRepo struct {
 	release chan struct{}
 	err     error
 
+	reads  atomic.Int32
 	mu     sync.Mutex
 	writes [][]uuid.UUID
 }
@@ -65,10 +67,12 @@ func (r *liveRepo) GetRouteShortName(_ context.Context, routeID uuid.UUID) (stri
 }
 
 func (r *liveRepo) GetRouteVehicles(_ context.Context, routeID uuid.UUID) ([]model.Vehicle, error) {
+	r.reads.Add(1)
 	return []model.Vehicle{{RouteID: routeID, Name: "101"}}, nil
 }
 
 func (r *liveRepo) GetRouteDepartures(context.Context, uuid.UUID) ([]model.Departure, error) {
+	r.reads.Add(1)
 	return nil, nil
 }
 
@@ -89,7 +93,7 @@ var _ = Describe("LiveController", Label("unit"), func() {
 		return start(
 			func() services.LiveDataRepository { return repo },
 			func() *metrics.WebsocketMetrics { return metrics.NewWebsocketMetrics(registry) },
-			services.NewWebsocketService, controllers.NewLiveController,
+			services.NewLiveDataService, controllers.NewLiveController,
 		)
 	}
 	choose := func(live *gussettest.Live, routeID uuid.UUID) {
@@ -115,7 +119,7 @@ var _ = Describe("LiveController", Label("unit"), func() {
 
 	It("sends changes only for the selected route", func() {
 		app := startLive()
-		svc := app.Get[*services.WebsocketService]()
+		svc := app.Get[*services.LiveDataService]()
 		live := app.Visitor().Live("/live")
 		choose(live, routeA)
 		choose(live, routeB)
@@ -127,6 +131,27 @@ var _ = Describe("LiveController", Label("unit"), func() {
 
 		Expect(vehicles(live)).To(HaveLen(1))
 		Expect(vehicles(live)[0].RouteID).To(Equal(routeB))
+	})
+
+	It("sends live data to each client of a route when it becomes available", func() {
+		app := startLive()
+		first, second := app.Visitor().Live("/live"), app.Visitor().Live("/live")
+		choose(first, routeA)
+		choose(second, routeA)
+		Expect(vehicles(first)).To(BeEmpty())
+
+		Expect(app.Get[*services.LiveDataService]().LiveDataAvailable(GinkgoT().Context(), routeA)).To(Succeed())
+
+		for _, live := range []*gussettest.Live{first, second} {
+			Expect(vehicles(live)).To(HaveLen(1))
+			Expect(live.Events[dtos.RouteDeparturesV1]("RouteDeparturesV1")).To(HaveLen(1))
+		}
+	})
+
+	It("reads no live data for a route without clients", func() {
+		Expect(startLive().Get[*services.LiveDataService]().LiveDataAvailable(GinkgoT().Context(), routeA)).To(Succeed())
+
+		Expect(repo.reads.Load()).To(BeZero())
 	})
 
 	It("refuses an unknown route before it stores a subscription", func() {
@@ -172,7 +197,7 @@ var _ = Describe("LiveController", Label("unit"), func() {
 		Expect(rooms.Connections(routeB.String())).To(BeZero())
 	})
 
-	It("counts the clients of a route until the last one leaves", func() {
+	It("counts the subscriptions of a route, and its clients until the last one leaves", func() {
 		app := startLive()
 		first, second := app.Visitor().Live("/live"), app.Visitor().Live("/live")
 		choose(first, routeA)
@@ -184,6 +209,10 @@ var _ = Describe("LiveController", Label("unit"), func() {
 # HELP gateway_websocket_route_clients Websocket clients subscribed, by route.
 # TYPE gateway_websocket_route_clients gauge
 gateway_websocket_route_clients{route="12"} 1
-`), "gateway_websocket_route_clients")).To(Succeed())
+# HELP gateway_websocket_route_subscriptions_total Websocket subscriptions made, by route.
+# TYPE gateway_websocket_route_subscriptions_total counter
+gateway_websocket_route_subscriptions_total{route="01"} 2
+gateway_websocket_route_subscriptions_total{route="12"} 1
+`), "gateway_websocket_route_clients", "gateway_websocket_route_subscriptions_total")).To(Succeed())
 	})
 })

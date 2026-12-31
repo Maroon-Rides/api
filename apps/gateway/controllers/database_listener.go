@@ -12,17 +12,17 @@ import (
 	"github.com/MaroonRides/api/internal/db/notify"
 )
 
-// DatabaseListener passes the row changes that Postgres reports to the websocket clients of this process.
+// DatabaseListener passes the row changes that Postgres reports to the live clients of this process.
 type DatabaseListener struct {
 	db       *model.DB
 	handlers notify.Handlers
 }
 
-func NewDatabaseListener(db *model.DB, websocket *services.WebsocketService) *DatabaseListener {
+func NewDatabaseListener(db *model.DB, live *services.LiveDataService) *DatabaseListener {
 	return &DatabaseListener{db: db, handlers: notify.Handlers{
-		notify.LiveDataAvailableChannel: routeHandler(websocket.LiveDataAvailable),
-		notify.VehiclesChannel:          routeHandler(websocket.VehiclesChanged),
-		notify.DeparturesChannel:        routeHandler(websocket.DeparturesChanged),
+		notify.LiveDataAvailableChannel: routeHandler(live.LiveDataAvailable),
+		notify.VehiclesChannel:          routeHandler(live.VehiclesChanged),
+		notify.DeparturesChannel:        routeHandler(live.DeparturesChanged),
 	}}
 }
 

@@ -2,12 +2,12 @@ import { check } from "k6";
 import http from "k6/http";
 import { Counter, Rate, Trend } from "k6/metrics";
 import type { Options } from "k6/options";
-import { clearInterval, setInterval, setTimeout } from "k6/timers";
+import { setTimeout } from "k6/timers";
 import { WebSocket } from "k6/websockets";
 
 const BASE_URL = __ENV.BASE_URL ?? "http://localhost:3000";
 const SYNC_URL = `${BASE_URL}/api/sync/stream`;
-const WS_URL = `${BASE_URL.replace(/^http/, "ws")}/api/ws`;
+const LIVE_URL = `${BASE_URL.replace(/^http/, "ws")}/api/live/?EIO=4&transport=websocket`;
 const SYNC_TIMETABLES = __ENV.SYNC_TIMETABLES !== "false";
 
 // Peak app opens (GET / on the auth container) in any 10 minute window, from its nginx logs for 16-19 Oct 2026.
@@ -22,8 +22,6 @@ const SESSION_MIN_SECONDS = 120;
 const SESSION_MAX_SECONDS = 240;
 const SYNC_HEADROOM_SECONDS = 30;
 const INITIAL_DATA_BUDGET_MS = 2000;
-// The gateway drops a client that sends nothing for 60 seconds.
-const PING_INTERVAL_MS = 20_000;
 
 // A rider looks at one route for a while, backs out, then opens another.
 const ROUTE_HOP_MIN_MS = 60_000;
@@ -75,13 +73,23 @@ const SYNC_LINE_TYPES = {
   SYNC_COMPLETE: "SyncCompleteV1",
 } as const;
 
-const WS_MESSAGE_TYPES = {
-  SUBSCRIBE: "subscribe",
-  UNSUBSCRIBE: "unsubscribe",
-  PING: "ping",
-  VEHICLES: "vehicles",
-  DEPARTURES: "departures",
-  ERROR: "error",
+const LIVE_EVENTS = {
+  SELECT_ROUTE: "selectRoute",
+  VEHICLES: "RouteVehiclesV1",
+  DEPARTURES: "RouteDeparturesV1",
+} as const;
+
+// k6 cannot run socket.io-client, so these are the packets it sends and reads over a websocket:
+// https://socket.io/docs/v4/engine-io-protocol/ and https://socket.io/docs/v4/socket-io-protocol/
+const PACKETS = {
+  OPEN: "0",
+  PING: "2",
+  PONG: "3",
+  CONNECT: "40",
+  DISCONNECT: "41",
+  EVENT: "42",
+  ACK: "43",
+  CONNECT_ERROR: "44",
 } as const;
 
 const SYNC_KINDS = {
@@ -101,7 +109,10 @@ type SubscribeKind = (typeof SUBSCRIBE_KINDS)[keyof typeof SUBSCRIBE_KINDS];
 
 // The gateway encodes `type` first, so a prefix match finds route lines without parsing the whole stream.
 const ROUTE_LINE_PREFIX = `{"type":"${SYNC_LINE_TYPES.ROUTE}"`;
-const ERROR_MESSAGE_PREFIX = `{"type":"${WS_MESSAGE_TYPES.ERROR}"`;
+// The type, the ack id if there is one, then the JSON.
+const PACKET_PATTERN = /^(4\d|\d)\d*(.*)$/s;
+// The gateway only repeats this id in its answer.
+const ACK_ID = 0;
 const WS_READY_STATE_OPEN = 1;
 
 interface SyncStreamLine {
@@ -119,10 +130,8 @@ interface SetupData {
   routeIds: string[];
 }
 
-interface LiveDataMessage {
-  type: string;
-  routeId: string;
-}
+type LiveEvent = [name: string, data: { routeId: string }];
+type LiveAnswer = [problem: object | null];
 
 interface Subscription {
   routeId: string;
@@ -238,24 +247,27 @@ function sync(
 }
 
 function holdLiveSession(routeIds: string[]) {
-  const ws = new WebSocket(WS_URL);
+  const ws = new WebSocket(LIVE_URL);
   let current: Subscription | undefined;
   let opened = false;
   let sessionEnded = false;
   let nextHop: ReturnType<typeof setTimeout> | undefined;
   let sessionEnd: ReturnType<typeof setTimeout> | undefined;
-  let pinger: ReturnType<typeof setInterval> | undefined;
 
-  const send = (message: object) => {
+  const send = (packet: string) => {
     if (ws.readyState === WS_READY_STATE_OPEN) {
-      ws.send(JSON.stringify(message));
+      ws.send(packet);
     }
   };
+
+  const selectRoute = (routeId: string | null) =>
+    send(
+      `${PACKETS.EVENT}${ACK_ID}${JSON.stringify([LIVE_EVENTS.SELECT_ROUTE, { routeId }])}`,
+    );
 
   const stopTimers = () => {
     clearTimeout(nextHop);
     clearTimeout(sessionEnd);
-    clearInterval(pinger);
   };
 
   const subscribe = (routeId: string, kind: SubscribeKind) => {
@@ -264,12 +276,12 @@ function holdLiveSession(routeIds: string[]) {
       kind,
       subscribedAt: Date.now(),
       awaiting: new Set([
-        WS_MESSAGE_TYPES.VEHICLES,
-        WS_MESSAGE_TYPES.DEPARTURES,
+        LIVE_EVENTS.VEHICLES,
+        LIVE_EVENTS.DEPARTURES,
       ]),
     };
     current = subscription;
-    send({ type: WS_MESSAGE_TYPES.SUBSCRIBE, routeId });
+    selectRoute(routeId);
 
     setTimeout(
       () =>
@@ -285,7 +297,7 @@ function holdLiveSession(routeIds: string[]) {
   };
 
   const hop = (fromRouteId: string) => {
-    send({ type: WS_MESSAGE_TYPES.UNSUBSCRIBE });
+    selectRoute(null);
     current = undefined;
     nextHop = setTimeout(
       () => subscribe(pickOther(routeIds, fromRouteId), SUBSCRIBE_KINDS.HOP),
@@ -293,14 +305,10 @@ function holdLiveSession(routeIds: string[]) {
     );
   };
 
-  ws.onopen = () => {
+  const startSession = () => {
     opened = true;
     subscribe(pick(routeIds), SUBSCRIBE_KINDS.FIRST);
 
-    pinger = setInterval(
-      () => send({ type: WS_MESSAGE_TYPES.PING }),
-      PING_INTERVAL_MS,
-    );
     sessionEnd = setTimeout(() => {
       sessionEnded = true;
       stopTimers();
@@ -316,22 +324,40 @@ function holdLiveSession(routeIds: string[]) {
   };
 
   ws.onmessage = (event: { data: string }) => {
-    if (event.data.startsWith(ERROR_MESSAGE_PREFIX)) {
-      wsErrors.add(1);
-      return;
+    const [, packet, body] = PACKET_PATTERN.exec(event.data) ?? [];
+    switch (packet) {
+      case PACKETS.OPEN:
+        return send(PACKETS.CONNECT);
+      case PACKETS.CONNECT:
+        return startSession();
+      case PACKETS.PING:
+        return send(PACKETS.PONG);
+      case PACKETS.ACK:
+        if ((JSON.parse(body) as LiveAnswer)[0] !== null) {
+          wsErrors.add(1);
+        }
+        return;
+      case PACKETS.CONNECT_ERROR:
+      case PACKETS.DISCONNECT:
+        wsErrors.add(1);
+        return;
+      case PACKETS.EVENT:
+        return receive(JSON.parse(body) as LiveEvent);
     }
+  };
+
+  const receive = ([name, data]: LiveEvent) => {
     const subscription = current;
     if (subscription === undefined || subscription.awaiting.size === 0) {
       return;
     }
 
     // Updates for the route the rider just left can still be in flight.
-    const message = JSON.parse(event.data) as LiveDataMessage;
-    if (message.routeId !== subscription.routeId) {
+    if (data.routeId !== subscription.routeId) {
       return;
     }
     if (
-      subscription.awaiting.delete(message.type) &&
+      subscription.awaiting.delete(name) &&
       subscription.awaiting.size === 0
     ) {
       initialData.add(Date.now() - subscription.subscribedAt, {

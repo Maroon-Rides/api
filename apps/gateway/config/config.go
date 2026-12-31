@@ -21,4 +21,4 @@ const (
 	LivePingTimeout  = 10 * time.Second
 )
 
-const MinimumSupportedVersion = "3.0.0"
+const MinimumSupportedVersion = "3.2.0"
