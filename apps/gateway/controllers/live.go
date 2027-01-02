@@ -6,7 +6,6 @@ import (
 	"github.com/bwees/gusset"
 	"github.com/bwees/gusset/web"
 	"github.com/google/uuid"
-	"github.com/samber/lo"
 
 	"github.com/MaroonRides/api/apps/gateway/dtos"
 	"github.com/MaroonRides/api/apps/gateway/services"
@@ -17,12 +16,12 @@ const (
 	selectRouteEvent = "selectRoute"
 )
 
-// LiveController serves the live data of /api/ws to Socket.IO clients. Each route has one room, named by its ID.
+// LiveController sends live data to Socket.IO clients. Each route has one room, named by its ID.
 type LiveController struct {
-	svc *services.WebsocketService
+	svc *services.LiveDataService
 }
 
-func NewLiveController(svc *services.WebsocketService) *LiveController {
+func NewLiveController(svc *services.LiveDataService) *LiveController {
 	return &LiveController{svc: svc}
 }
 
@@ -52,7 +51,7 @@ func (c *LiveController) selectRoute(ctx context.Context, conn *web.Connection, 
 	if err != nil {
 		return gusset.None{}, err
 	}
-	return gusset.None{}, conn.Send(lo.ToAnySlice(events)...)
+	return gusset.None{}, conn.Send(events...)
 }
 
 func (c *LiveController) joined(ctx context.Context, room web.Room) error {

@@ -13,11 +13,7 @@ type SelectRoute struct {
 	RouteID *uuid.UUID `json:"routeId"`
 }
 
-// LiveEvent is sent to the Socket.IO clients of a route under its type name, so a new format needs a new type.
-type LiveEvent interface {
-	WebsocketMessage() any
-}
-
+// A live event goes to the clients under its type name, so a new format needs a new type.
 type RouteVehiclesV1 struct {
 	RouteID  uuid.UUID     `json:"routeId"`
 	Vehicles []LiveVehicle `json:"vehicles"`
@@ -58,10 +54,6 @@ func NewRouteVehiclesV1(routeID uuid.UUID, vehicles []model.Vehicle) RouteVehicl
 	}
 }
 
-func (e RouteVehiclesV1) WebsocketMessage() any {
-	return WebsocketVehiclesMessage{Type: WebsocketMessageTypes.Vehicles, RouteVehiclesV1: e}
-}
-
 type RouteDeparturesV1 struct {
 	RouteID    uuid.UUID       `json:"routeId"`
 	Departures []LiveDeparture `json:"departures"`
@@ -88,8 +80,4 @@ func NewRouteDeparturesV1(routeID uuid.UUID, departures []model.Departure) Route
 			}
 		}),
 	}
-}
-
-func (e RouteDeparturesV1) WebsocketMessage() any {
-	return WebsocketDeparturesMessage{Type: WebsocketMessageTypes.Departures, RouteDeparturesV1: e}
 }
