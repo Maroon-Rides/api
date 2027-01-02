@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.11.0](https://github.com/Maroon-Rides/api/compare/v1.10.0...v1.11.0) (2027-01-02)
+
+
+### Features
+
+* drop the legacy websocket and require app 3.2.0 ([#36](https://github.com/Maroon-Rides/api/issues/36)) ([f9a94b5](https://github.com/Maroon-Rides/api/commit/f9a94b579eabcd24975fb251a457c5bb84e53084))
+
+
+### Bug Fixes
+
+* **deps:** update ant to v0.19.0 and migrate on one connection pool ([#37](https://github.com/Maroon-Rides/api/issues/37)) ([42b05f5](https://github.com/Maroon-Rides/api/commit/42b05f51d58b91d8008cf36b393efa76b7dc8822))
+
 ## [1.10.0](https://github.com/Maroon-Rides/api/compare/v1.9.4...v1.10.0) (2026-12-25)
 
 
