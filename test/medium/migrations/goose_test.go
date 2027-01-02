@@ -15,10 +15,7 @@ import (
 var _ = Describe("a database from release 1.9.4", Label("medium", "migrations"), func() {
 	It("keeps its rows and gets the later migrations", func() {
 		ctx := context.Background()
-		dsn := test.CreateDatabase()
-		database, err := db.Open(dsn)
-		Expect(err).NotTo(HaveOccurred())
-		DeferCleanup(database.Close)
+		database := test.Configure()
 
 		schema, err := fs.ReadFile(migrations.FS, "versions/0001_baseline.up.sql")
 		Expect(err).NotTo(HaveOccurred())
@@ -26,8 +23,8 @@ var _ = Describe("a database from release 1.9.4", Label("medium", "migrations"),
 		test.Exec(database, string(schema))
 		network := test.CreateNetwork(database, "a")
 
-		Expect(db.Migrate(ctx, database, dsn)).To(Succeed())
-		Expect(db.Migrate(ctx, database, dsn)).To(Succeed(), "a second start")
+		Expect(db.Migrate(ctx, database)).To(Succeed())
+		Expect(db.Migrate(ctx, database)).To(Succeed(), "a second start")
 
 		timetable, err := database.Timetables.Single(ctx)
 		Expect(err).NotTo(HaveOccurred())

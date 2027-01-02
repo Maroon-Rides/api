@@ -3,16 +3,16 @@ module github.com/MaroonRides/api
 go 1.27.0
 
 require (
-	github.com/bwees/gusset v0.3.4
+	github.com/bwees/gusset v0.4.1
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/onsi/ginkgo/v2 v2.33.0
 	github.com/onsi/gomega v1.44.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/samber/lo v1.53.0
-	github.com/skudra-go/ant v0.11.1
+	github.com/skudra-go/ant v0.19.0
 	github.com/testcontainers/testcontainers-go v0.44.0
 	github.com/twpayne/go-polyline v1.1.1
 	golang.org/x/sync v0.25.0
@@ -47,7 +47,7 @@ require (
 	github.com/google/pprof v0.0.0-20260402051712-545e8a4df936 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
-	github.com/jackc/puddle/v2 v2.2.3 // indirect
+	github.com/jackc/puddle/v2 v2.2.4 // indirect
 	github.com/jub0bs/cors v1.4.0 // indirect
 	github.com/klauspost/compress v1.20.4 // indirect
 	github.com/kylelemons/godebug v1.1.0 // indirect
