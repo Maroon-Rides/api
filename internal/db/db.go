@@ -12,6 +12,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/skudra-go/ant"
 	"github.com/skudra-go/ant/dialect/postgres"
+	_ "github.com/skudra-go/ant/dialect/postgres/pgxext"
 	"github.com/skudra-go/ant/migrate"
 
 	"github.com/MaroonRides/api/internal/db/migrations"
@@ -42,16 +43,15 @@ func New(c Config) (*model.DB, error) {
 
 // Migrator is opt-in so only one app owns schema changes.
 type Migrator struct {
-	db  *model.DB
-	dsn string
+	db *model.DB
 }
 
-func NewMigrator(c Config, db *model.DB) *Migrator {
-	return &Migrator{db: db, dsn: c.URL.Reveal()}
+func NewMigrator(db *model.DB) *Migrator {
+	return &Migrator{db: db}
 }
 
 func (m *Migrator) Migrate(ctx context.Context) error {
-	return Migrate(ctx, m.db, m.dsn)
+	return Migrate(ctx, m.db)
 }
 
 func Open(dsn string) (*model.DB, error) {
@@ -63,11 +63,11 @@ func Open(dsn string) (*model.DB, error) {
 }
 
 // Migrate applies the migrations, then reconciles the triggers, which the models describe but ant does not write.
-func Migrate(ctx context.Context, db *model.DB, dsn string) error {
+func Migrate(ctx context.Context, db *model.DB) error {
 	config := migrate.Config{FS: migrations.FS}
 	err := migrate.Up(ctx, db, config)
 	if errors.Is(err, migrate.ErrNotBaselined) {
-		err = adoptGooseDatabase(ctx, db, dsn, config)
+		err = adoptGooseDatabase(ctx, db, config)
 	}
 	if err != nil {
 		return fmt.Errorf("apply migrations: %w", err)

@@ -47,7 +47,7 @@ func migrateTemplate(dsn string) {
 		panic(err)
 	}
 	defer template.Close()
-	if err := db.Migrate(context.Background(), template, dsn); err != nil {
+	if err := db.Migrate(context.Background(), template); err != nil {
 		panic(err)
 	}
 }
